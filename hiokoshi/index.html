@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120d0a">
 <title>火おこしRTA</title>
+<meta name="description" content="木の棒を斜め下へ交互にこすって、最速で火をおこせ！ブラウザのタイムアタックゲーム。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="火おこしRTA">
+<meta property="og:title" content="火おこしRTA 🔥">
+<meta property="og:description" content="木の棒を斜め下へ交互にこすって、最速で火をおこせ！">
+<meta property="og:image" content="https://firestarterrta.web.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://firestarterrta.web.app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="火おこしRTA 🔥">
+<meta name="twitter:description" content="木の棒を斜め下へ交互にこすって、最速で火をおこせ！">
+<meta name="twitter:image" content="https://firestarterrta.web.app/og.png">
 <style>
 :root{
   --bg:#120d0a; --panel:rgba(30,18,10,.92); --ink:#f6e7cf; --mute:#b79b78;
@@ -593,7 +606,7 @@ function renderCard(r) {
 }
 
 async function shareImage(blob, text, filename) {
-  const url = /^https?:/.test(location.protocol) ? location.href : '';
+  const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';   // リンクプレビュー（og.png）が出るページのURL
   const file = new File([blob], filename, { type: 'image/png' });
   // 端末の共有シート（画像つき）。タップ直後に呼ぶ必要があるので、可否は同期で判定して最初に通るものを使う
   const full = { title: t('docTitle'), text, files: [file] };
