@@ -607,12 +607,26 @@ function renderCard(r) {
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 
-// 共有：確認のダイアログは出さず、順位つきの文面が入った状態で、X の投稿画面をそのまま開く
-function openTweet(text) {
+// 共有：確認のダイアログは出さず、順位つきの文面が入った状態で、X アプリの投稿画面だけを開く（Web の Twitter には移動しない）
+//  Android: intent:// で X アプリの投稿画面を直接開く（アプリが無いときだけ Web の投稿画面）
+//  iPhone : twitter://post で X アプリの投稿画面を開く（開けなかったときだけ Web の投稿画面）
+function tweetLinks(text, ua) {
   const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';   // リンクプレビュー（og.png）が出るページのURL
-  const intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
-  const w = window.open(intent, '_blank', 'noopener');
-  if (!w) location.href = intent;           // ポップアップが止められたときは、同じ画面で開く
+  const full = url ? text + ' ' + url : text;
+  const web = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
+  if (/Android/i.test(ua)) return { mode: 'android', app: 'intent://post?message=' + encodeURIComponent(full) + '#Intent;scheme=twitter;package=com.twitter.android;S.browser_fallback_url=' + encodeURIComponent(web) + ';end', web };
+  if (/iPhone|iPad|iPod/i.test(ua)) return { mode: 'ios', app: 'twitter://post?message=' + encodeURIComponent(full), web };
+  return { mode: 'web', app: null, web };
+}
+function openTweet(text) {
+  const L2 = tweetLinks(text, navigator.userAgent);
+  if (L2.mode === 'android') { location.href = L2.app; return; }
+  if (L2.mode === 'ios') {
+    location.href = L2.app;
+    setTimeout(() => { if (!document.hidden) window.open(L2.web, '_blank', 'noopener'); }, 1600);   // アプリが開かなかったときだけ
+    return;
+  }
+  if (!window.open(L2.web, '_blank', 'noopener')) location.href = L2.web;
 }
 async function doShare() {
   if (!result) return;
@@ -1368,7 +1382,7 @@ $('bLang2').onclick = toggleLang;
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // テスト・デバッグ用
-window.__hioko = { async card(ri, t) { const b = await renderCard({ t, acc: .97, combo: 20, n: 25, ri }); return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); }, demo(n) { tier = n; spawnFlies(6 + (8 - n) * 5); igniteAt = performance.now() - 6000; mode = 'ignite'; $('ovTitle').classList.remove('on'); $('hud').classList.add('on'); }, get T() { return T; }, get mode() { return mode; }, get result() { return result; } };
+window.__hioko = { tweetLinks, async card(ri, t) { const b = await renderCard({ t, acc: .97, combo: 20, n: 25, ri }); return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); }, demo(n) { tier = n; spawnFlies(6 + (8 - n) * 5); igniteAt = performance.now() - 6000; mode = 'ignite'; $('ovTitle').classList.remove('on'); $('hud').classList.add('on'); }, get T() { return T; }, get mode() { return mode; }, get result() { return result; } };
 
 $('appVer').textContent = /^\d/.test(APP_VERSION) ? 'v' + APP_VERSION : APP_VERSION;
 refreshTitle();
