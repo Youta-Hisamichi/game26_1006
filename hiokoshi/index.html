@@ -113,6 +113,16 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
 #appVer{margin-top:4cqw;font-size:3cqw;color:var(--mute);opacity:.8;font-variant-numeric:tabular-nums}
 .nameok{flex:none;padding:2cqw 4cqw;border-radius:2.4cqw;border:.4cqw solid #8fe6f2;background:#2fb7c9;color:#04222a;font:inherit;font-size:4cqw;font-weight:900;cursor:pointer}
 .nameok[hidden]{display:none}
+#menu{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:4cqw 4vw;background:rgba(0,0,0,.6)}
+#menu.on{display:flex}
+#menu .sheet{width:min(100%,520px);max-height:100%;overflow:auto;background:#241810;border:.5cqw solid var(--line);border-radius:4cqw;padding:4cqw;display:grid;gap:2.4cqw;text-align:center}
+#menu h3{margin:0;font-size:5cqw;color:var(--fire2)}
+#menuImg{max-height:34vh;max-width:100%;justify-self:center;border-radius:2cqw;border:.4cqw solid var(--line)}
+#menuHint{margin:0;font-size:3.2cqw;color:var(--mute);line-height:1.5}
+#menu .grid{display:grid;grid-template-columns:1fr 1fr;gap:2cqw}
+#menu .grid a,#menu .grid button{display:block;text-align:center;text-decoration:none;color:var(--ink);background:#00000066;border:.4cqw solid var(--line);border-radius:2.4cqw;padding:3cqw 1cqw;font:inherit;font-size:4cqw;font-weight:800;cursor:pointer}
+#menu .grid .x{background:#111;border-color:#555}
+#menu .btn{margin-top:0}
 #toast{position:fixed;left:50%;bottom:6cqw;transform:translateX(-50%);background:#000c;color:#fff;
   padding:2cqw 4cqw;border-radius:3cqw;font-size:3.6cqw;opacity:0;transition:opacity .25s;pointer-events:none;
   max-width:90%;text-align:center;z-index:5}
@@ -190,6 +200,13 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
     <button class="btn sec" id="bRank2" data-i="rank2">🏆 ランキング</button>
   </div></div>
 
+  <div id="menu"><div class="sheet">
+    <h3 data-i="shareTo">共有先を選ぶ</h3>
+    <img id="menuImg" alt="">
+    <p id="menuHint" data-i="menuHint"></p>
+    <div class="grid" id="menuGrid"></div>
+    <button type="button" class="btn sec" id="menuClose" data-i="close">閉じる</button>
+  </div></div>
   <div id="toast"></div>
 </div>
 
@@ -244,6 +261,7 @@ const I18N = {
     mCombo: '🔥 コンボ', subOnC: 'みんなの最大コンボTOP100（1人1記録）', subLocalC: 'この端末の最大コンボTOP100', comboN: '{0}コンボ', rowInfoC: '{0}秒 ・ 正確さ{1}% ・ {2}',
     rrankComboIn: '自分コンボランキング {0}位！', rrankComboOnIn: 'オンラインコンボ {0}位！',
     ok: 'OK', tNameSaved: 'なまえを保存しました', unplayed: '未プレイ',
+    shareTo: '共有先を選ぶ', menuHint: '画像をコピーして投稿に貼り付けるか、保存した画像を添付してください', mXShare: '𝕏 に投稿', mSysShare: '共有シートで開く', mCopyImg: '画像をコピー', mSaveImg: '画像を保存', mCopyText: '文面をコピー', close: '閉じる', tImgCopied: '画像をコピーしました', tImgCopyFail: 'この環境では画像をコピーできません。保存してください', tTextCopied: '文面をコピーしました',
     mTime: '⏱ 速さ', mAcc: '🎯 正確さ', subOnA: 'みんなの正確さTOP100（1人1記録）', subLocalA: 'この端末の正確さTOP100',
     playNo: '{0}回目', rowInfoA: '{0}秒 ・ {1}', rrankAccIn: '自分正確さランキング {0}位！', rrankAccOnIn: 'オンライン正確さ {0}位！',
     tabOnline: 'オンライン', tabLocal: '自分', subOn: 'みんなの最速100人（1人1記録）', subLocal: 'この端末の最速TOP100',
@@ -273,6 +291,7 @@ const I18N = {
     mCombo: '🔥 Combo', subOnC: 'Top 100 combo players (best each)', subLocalC: 'Max combo TOP100 on this device', comboN: '{0} combo', rowInfoC: '{0}s ・ Acc {1}% ・ {2}',
     rrankComboIn: 'My combo rank #{0}!', rrankComboOnIn: 'Online combo #{0}!',
     ok: 'OK', tNameSaved: 'Name saved', unplayed: 'Not played',
+    shareTo: 'Share to', menuHint: 'Copy the image and paste it into your post, or attach the saved image.', mXShare: 'Post on 𝕏', mSysShare: 'Open share sheet', mCopyImg: 'Copy image', mSaveImg: 'Save image', mCopyText: 'Copy text', close: 'Close', tImgCopied: 'Image copied', tImgCopyFail: 'Cannot copy the image here. Please save it.', tTextCopied: 'Text copied',
     mTime: '⏱ Speed', mAcc: '🎯 Accuracy', subOnA: 'Top 100 most accurate players (best each)', subLocalA: 'Top 100 most accurate runs on this device',
     playNo: 'Run #{0}', rowInfoA: '{0}s ・ {1}', rrankAccIn: 'My accuracy rank #{0}!', rrankAccOnIn: 'Online accuracy #{0}!',
     tabOnline: 'Online', tabLocal: 'Mine', subOn: 'Top 100 fastest players (best time each)', subLocal: 'Fastest TOP100 on this device',
@@ -605,37 +624,42 @@ function renderCard(r) {
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 
+// 共有：端末の共有シートが画像つきで使えればそれを使う。使えない環境（Xのアプリ内ブラウザなど）では、画像のプレビューつきメニューを出す
+let menuUrl = null;
 async function shareImage(blob, text, filename) {
   const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';   // リンクプレビュー（og.png）が出るページのURL
   const file = new File([blob], filename, { type: 'image/png' });
-  // 端末の共有シート（画像つき）。タップ直後に呼ぶ必要があるので、可否は同期で判定して最初に通るものを使う
-  const full = { title: t('docTitle'), text, files: [file] };
-  if (url) full.url = url;
-  const cands = [full, { text: url ? text + ' ' + url : text, files: [file] }, { files: [file] }];
-  if (navigator.share && navigator.canShare) {
-    const data = cands.find(d => { try { return navigator.canShare(d); } catch (e) { return false; } });
-    if (data) {
-      try { await navigator.share(data); return; }
+  const withUrl = url ? text + ' ' + url : text;
+  if (navigator.share) {
+    let canFiles = false;
+    try { canFiles = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+    if (canFiles) {
+      try { await navigator.share({ title: t('docTitle'), text: withUrl, files: [file] }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
   }
-  // フォールバック：文面コピー + 画像保存 + X の投稿画面
-  try { navigator.clipboard.writeText(url ? text + ' ' + url : text).catch(() => {}); } catch (e) {}
-  let saved = false;
-  try {
-    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
-    if (dl) { await dl.save({ filename, data: blob }); saved = true; }
-  } catch (e) {}
-  if (!saved) {
-    const a = document.createElement('a'), u = URL.createObjectURL(blob);
-    a.href = u; a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 10000);
-  }
-  const intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
-  window.open(intent, '_blank', 'noopener');
-  toast(t('tSaved'));
+  openShareMenu(blob, withUrl, text, url, filename);
 }
+function openShareMenu(blob, withUrl, text, url, filename) {
+  const g = $('menuGrid'); g.textContent = '';
+  const add = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = fn; g.appendChild(b); return b; };
+  const intent = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
+  const a = document.createElement('a'); a.className = 'x'; a.textContent = t('mXShare'); a.href = intent; a.target = '_blank'; a.rel = 'noopener noreferrer'; g.appendChild(a);
+  if (navigator.share) add(t('mSysShare'), async () => { try { await navigator.share({ title: t('docTitle'), text: withUrl }); } catch (e) {} });
+  add(t('mCopyImg'), async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast(t('tImgCopied')); } catch (e) { toast(t('tImgCopyFail')); } });
+  add(t('mSaveImg'), async () => {
+    try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename, data: blob }); return; } } catch (e) {}
+    const l = document.createElement('a'), u = URL.createObjectURL(blob); l.href = u; l.download = filename; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  });
+  add(t('mCopyText'), async () => { try { await navigator.clipboard.writeText(withUrl); toast(t('tTextCopied')); } catch (e) { window.prompt('', withUrl); } });
+  if (menuUrl) URL.revokeObjectURL(menuUrl);
+  menuUrl = URL.createObjectURL(blob); $('menuImg').src = menuUrl;
+  $('menuHint').textContent = t('menuHint');
+  $('menu').classList.add('on');
+}
+function closeShareMenu() { $('menu').classList.remove('on'); }
+$('menuClose').onclick = closeShareMenu;
+$('menu').addEventListener('click', e => { if (e.target === $('menu')) closeShareMenu(); });
 async function doShare() {
   if (!result) return;
   if (!shareBlob) { toast(t('tWait')); return; }
