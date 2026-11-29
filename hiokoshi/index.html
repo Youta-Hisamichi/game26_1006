@@ -609,23 +609,17 @@ function renderCard(r) {
 
 // 共有：確認のダイアログは出さず、順位つきの文面が入った状態で、X アプリの投稿画面だけを開く（Web の Twitter には移動しない）
 //  Android: intent:// で X アプリの投稿画面を直接開く（アプリが無いときだけ Web の投稿画面）
-//  iPhone : twitter://post で X アプリの投稿画面を開く（開けなかったときだけ Web の投稿画面）
+//  iPhone : twitter:// は開けない環境が多いので使わず、X が自動でアプリの投稿画面に渡す https://twitter.com/intent/tweet を開く
 function tweetLinks(text, ua) {
   const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';   // リンクプレビュー（og.png）が出るページのURL
   const full = url ? text + ' ' + url : text;
   const web = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + (url ? '&url=' + encodeURIComponent(url) : '');
   if (/Android/i.test(ua)) return { mode: 'android', app: 'intent://post?message=' + encodeURIComponent(full) + '#Intent;scheme=twitter;package=com.twitter.android;S.browser_fallback_url=' + encodeURIComponent(web) + ';end', web };
-  if (/iPhone|iPad|iPod/i.test(ua)) return { mode: 'ios', app: 'twitter://post?message=' + encodeURIComponent(full), web };
   return { mode: 'web', app: null, web };
 }
 function openTweet(text) {
   const L2 = tweetLinks(text, navigator.userAgent);
   if (L2.mode === 'android') { location.href = L2.app; return; }
-  if (L2.mode === 'ios') {
-    location.href = L2.app;
-    setTimeout(() => { if (!document.hidden) window.open(L2.web, '_blank', 'noopener'); }, 1600);   // アプリが開かなかったときだけ
-    return;
-  }
   if (!window.open(L2.web, '_blank', 'noopener')) location.href = L2.web;
 }
 async function doShare() {
