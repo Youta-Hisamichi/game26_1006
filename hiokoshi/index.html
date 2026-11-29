@@ -630,7 +630,8 @@ async function shareImage(blob, text, filename) {
   const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';   // リンクプレビュー（og.png）が出るページのURL
   const file = new File([blob], filename, { type: 'image/png' });
   const withUrl = url ? text + ' ' + url : text;
-  if (navigator.share) {
+  const inXApp = /Twitter|TwitterAndroid|FBAN|FBAV|Line\//i.test(navigator.userAgent);   // アプリ内ブラウザは、共有で画像が落ちることがあるので、確認メニューを必ず出す
+  if (navigator.share && !inXApp) {
     let canFiles = false;
     try { canFiles = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
     if (canFiles) {
