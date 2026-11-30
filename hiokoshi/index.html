@@ -110,7 +110,8 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
 .topbar{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;gap:2cqw;padding:max(1.5cqw,env(safe-area-inset-top,0px)) 0 3cqw;margin-bottom:1cqw;background:linear-gradient(to bottom,rgba(8,4,2,.96) 70%,rgba(8,4,2,0))}
 .ib.pill{height:9.5cqw;font-size:4cqw}
 .ib.sharep{background:#2f8fe0;border-color:#7fd6ff;color:#001a2e;font-weight:900}
-#bookLink{display:block;margin-top:4cqw;font-size:3.4cqw;color:var(--fire2);text-decoration:underline;text-underline-offset:.6cqw}
+#ovTitle .booklink{margin-top:4cqw}
+.booklink{display:block;margin-top:3cqw;text-align:center;font-size:3.4cqw;color:var(--fire2);text-decoration:underline;text-underline-offset:.6cqw}
 #appVer{margin-top:2.5cqw;font-size:3cqw;color:var(--mute);opacity:.8;font-variant-numeric:tabular-nums}
 .nameok{flex:none;padding:2cqw 4cqw;border-radius:2.4cqw;border:.4cqw solid #8fe6f2;background:#2fb7c9;color:#04222a;font:inherit;font-size:4cqw;font-weight:900;cursor:pointer}
 .nameok[hidden]{display:none}
@@ -154,7 +155,7 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
     <div id="nameRow"><label for="pname" data-i="nameLabel">なまえ</label><input id="pname" maxlength="30" data-p="anon" autocomplete="off"><button class="nameok" id="pnameOk" data-i="ok" hidden>OK</button></div>
     <button class="btn" id="bStart" data-i="start">スタート</button>
     <button class="btn sec" id="bRank" data-i="rankBtn">🏆 ランキング</button>
-    <a id="bookLink" href="https://link.amazon/B0fjEcKES" target="_blank" rel="noopener noreferrer" data-i="book">📖 作者が書いた本　自作ゲーライフ</a>
+    <a class="booklink" href="https://link.amazon/B0fjEcKES" target="_blank" rel="noopener noreferrer" data-i="book">📖 作者が書いた本　自作ゲーライフ</a>
     <div id="appVer"></div>
   </div></div>
 
@@ -168,6 +169,7 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
     <div id="rkStatus"></div>
     <ol class="rk" id="rkList"></ol>
     <button class="btn" id="bRankBack" data-i="back">もどる</button>
+    <a class="booklink" href="https://link.amazon/B0fjEcKES" target="_blank" rel="noopener noreferrer" data-i="book">📖 作者が書いた本　自作ゲーライフ</a>
   </div></div>
 
   <div class="ov" id="ovResult"><div class="card">
@@ -190,6 +192,7 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
       <button class="btn sec" id="bHome" data-i="home">タイトル</button>
     </div>
     <button class="btn sec" id="bRank2" data-i="rank2">🏆 ランキング</button>
+    <a class="booklink" href="https://link.amazon/B0fjEcKES" target="_blank" rel="noopener noreferrer" data-i="book">📖 作者が書いた本　自作ゲーライフ</a>
   </div></div>
 
   <div id="toast"></div>
