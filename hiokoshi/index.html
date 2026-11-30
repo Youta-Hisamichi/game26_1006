@@ -110,7 +110,8 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
 .topbar{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;gap:2cqw;padding:max(1.5cqw,env(safe-area-inset-top,0px)) 0 3cqw;margin-bottom:1cqw;background:linear-gradient(to bottom,rgba(8,4,2,.96) 70%,rgba(8,4,2,0))}
 .ib.pill{height:9.5cqw;font-size:4cqw}
 .ib.sharep{background:#2f8fe0;border-color:#7fd6ff;color:#001a2e;font-weight:900}
-#appVer{margin-top:4cqw;font-size:3cqw;color:var(--mute);opacity:.8;font-variant-numeric:tabular-nums}
+#bookLink{display:block;margin-top:4cqw;font-size:3.4cqw;color:var(--fire2);text-decoration:underline;text-underline-offset:.6cqw}
+#appVer{margin-top:2.5cqw;font-size:3cqw;color:var(--mute);opacity:.8;font-variant-numeric:tabular-nums}
 .nameok{flex:none;padding:2cqw 4cqw;border-radius:2.4cqw;border:.4cqw solid #8fe6f2;background:#2fb7c9;color:#04222a;font:inherit;font-size:4cqw;font-weight:900;cursor:pointer}
 .nameok[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:6cqw;transform:translateX(-50%);background:#000c;color:#fff;
@@ -153,6 +154,7 @@ h1{margin:0;font-size:10cqw;line-height:1.05;font-weight:900;color:var(--fire2);
     <div id="nameRow"><label for="pname" data-i="nameLabel">なまえ</label><input id="pname" maxlength="30" data-p="anon" autocomplete="off"><button class="nameok" id="pnameOk" data-i="ok" hidden>OK</button></div>
     <button class="btn" id="bStart" data-i="start">スタート</button>
     <button class="btn sec" id="bRank" data-i="rankBtn">🏆 ランキング</button>
+    <a id="bookLink" href="https://link.amazon/B0fjEcKES" target="_blank" rel="noopener noreferrer" data-i="book">📖 作者が書いた本　自作ゲーライフ</a>
     <div id="appVer"></div>
   </div></div>
 
@@ -243,7 +245,7 @@ const I18N = {
     mNametime: '速さランキング', mNameacc: '正確さランキング', mNamecombo: 'コンボランキング', rankShareText: '火おこしRTA 🏆 {0}（{1}）',
     mCombo: '🔥 コンボ', subOnC: 'みんなの最大コンボTOP100（1人1記録）', subLocalC: 'この端末の最大コンボTOP100', comboN: '{0}コンボ', rowInfoC: '{0}秒 ・ 正確さ{1}% ・ {2}',
     rrankComboIn: '自分コンボランキング {0}位！', rrankComboOnIn: 'オンラインコンボ {0}位！',
-    ok: 'OK', tNameSaved: 'なまえを保存しました', unplayed: '未プレイ',
+    ok: 'OK', tNameSaved: 'なまえを保存しました', unplayed: '未プレイ', book: '📖 作者が書いた本　自作ゲーライフ',
     shareTo: '共有先を選ぶ', menuHint: '画像をコピーして投稿に貼り付けるか、保存した画像を添付してください', mXShare: '𝕏 に投稿', mSysShare: '共有シートで開く', mCopyImg: '画像をコピー', mSaveImg: '画像を保存', mCopyText: '文面をコピー', close: '閉じる', tImgCopied: '画像をコピーしました', tImgCopyFail: 'この環境では画像をコピーできません。保存してください', tTextCopied: '文面をコピーしました',
     mTime: '⏱ 速さ', mAcc: '🎯 正確さ', subOnA: 'みんなの正確さTOP100（1人1記録）', subLocalA: 'この端末の正確さTOP100',
     playNo: '{0}回目', rowInfoA: '{0}秒 ・ {1}', rrankAccIn: '自分正確さランキング {0}位！', rrankAccOnIn: 'オンライン正確さ {0}位！',
@@ -273,7 +275,7 @@ const I18N = {
     mNametime: 'Speed Ranking', mNameacc: 'Accuracy Ranking', mNamecombo: 'Combo Ranking', rankShareText: 'Fire Starter RTA 🏆 {0} ({1})',
     mCombo: '🔥 Combo', subOnC: 'Top 100 combo players (best each)', subLocalC: 'Max combo TOP100 on this device', comboN: '{0} combo', rowInfoC: '{0}s ・ Acc {1}% ・ {2}',
     rrankComboIn: 'My combo rank #{0}!', rrankComboOnIn: 'Online combo #{0}!',
-    ok: 'OK', tNameSaved: 'Name saved', unplayed: 'Not played',
+    ok: 'OK', tNameSaved: 'Name saved', unplayed: 'Not played', book: '📖 Book by the creator: 自作ゲーライフ',
     shareTo: 'Share to', menuHint: 'Copy the image and paste it into your post, or attach the saved image.', mXShare: 'Post on 𝕏', mSysShare: 'Open share sheet', mCopyImg: 'Copy image', mSaveImg: 'Save image', mCopyText: 'Copy text', close: 'Close', tImgCopied: 'Image copied', tImgCopyFail: 'Cannot copy the image here. Please save it.', tTextCopied: 'Text copied',
     mTime: '⏱ Speed', mAcc: '🎯 Accuracy', subOnA: 'Top 100 most accurate players (best each)', subLocalA: 'Top 100 most accurate runs on this device',
     playNo: 'Run #{0}', rowInfoA: '{0}s ・ {1}', rrankAccIn: 'My accuracy rank #{0}!', rrankAccOnIn: 'Online accuracy #{0}!',
