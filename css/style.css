@@ -329,3 +329,16 @@ button.pcell.mine.unset .ic { opacity: .5; }
 
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: #000d; color: #fff; border: 1px solid var(--gold2); padding: 8px 16px; border-radius: 20px; opacity: 0; transition: .25s; pointer-events: none; z-index: 99; max-width: 90vw; text-align: center; }
 #toast.show { opacity: 1; transform: translateX(-50%); }
+
+/* ---------- デッキ構築 ---------- */
+.hcard.picked { border-color: var(--gold); background: #2a2414; }
+.hcard.picked::after { content: "✔"; position: absolute; left: 6px; top: 4px; color: var(--gold); font-size: 20px; text-shadow: 0 0 4px #000; }
+.deck-strip { flex-wrap: wrap; justify-content: center; margin: 6px 0 10px; }
+.deck-strip .strip-card { width: clamp(40px, 11vw, 64px); padding: 0; background: none; border: 1px solid #54482a; border-radius: 4px; }
+.deck-strip .strip-card img { width: 100%; border-radius: 3px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.filters .seg button { padding: 8px 12px; }
+.name-input { width: 100%; font: inherit; font-size: 16px; padding: 10px; background: #0a0c11; color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+.saved-deck { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line2); flex-wrap: wrap; }
+.saved-deck .thumbs { width: 150px; flex: none; }
+.saved-deck b { flex: 1; min-width: 80px; }

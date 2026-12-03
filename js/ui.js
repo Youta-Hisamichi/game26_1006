@@ -126,12 +126,20 @@
       h('div', { class: 't' }, h('span', null, 'ランダム'), h('small', null, '47枚から12枚')),
       h('div', { class: 'thumbs' }, '？ ？ ？ ？ ？'));
   }
+  function customOpt() {
+    const has = ui.customDeck && ui.customDeck.length === RULES.deckSize;
+    return h('button', { class: 'opt random', 'aria-pressed': ui.setup.me === 'custom', onclick: () => { ui.setup.me = 'custom'; screenSetup(); } },
+      h('div', { class: 't' }, h('span', null, '自分で12枚選ぶ'), h('small', null, '47枚から')),
+      has ? h('div', { class: 'thumbs' }, ui.customDeck.slice(0, 5).map((id) => h('img', { src: thumb(CARDS[id]), alt: CARDS[id].name })))
+          : h('div', { class: 'thumbs' }, '＋'));
+  }
+
   function screenSetup() {
     const lv = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']];
     mount(h('section', { class: 'screen' }, h('div', { class: 'wrap' },
       h('div', { class: 'screen-head' }, h('h2', null, 'デッキを選ぼう'), h('button', { class: 'btn small ghost', onclick: openHelp }, '？ あそびかた')),
       h('div', { class: 'sec-title' }, 'あなたのデッキ'),
-      h('div', { class: 'opt-grid' }, R5.PLAYER_DECKS.map((d, i) => deckOpt(d, i, d.key, 'me')), randomOpt('me')),
+      h('div', { class: 'opt-grid' }, R5.PLAYER_DECKS.map((d, i) => deckOpt(d, i, d.key, 'me')), randomOpt('me'), customOpt()),
       h('div', { class: 'sec-title' }, '相手のデッキ'),
       h('div', { class: 'opt-grid' }, R5.CPU_DECKS.map((d, i) => deckOpt(d, i, d.key, 'enemy')), randomOpt('enemy')),
       h('div', { class: 'sec-title' }, '相手のつよさ'),
@@ -145,9 +153,13 @@
 
   /* ================= 編成 ================= */
   function startFormation() {
+    if (ui.setup.me === 'custom') { screenBuilder(); return; }
+    startFormationWith(null);
+  }
+  function startFormationWith(custom) {
     const s = ui.setup;
-    const deck = s.me === 'random' ? R5.randomDeck(Math.random) : R5.PLAYER_DECKS[s.me].cards.slice();
-    const field = s.me === 'random' ? R5.autoField(deck, Math.random, 'normal') : deck.slice(0, RULES.fieldSize);
+    const deck = custom ? custom.slice() : s.me === 'random' ? R5.randomDeck(Math.random) : R5.PLAYER_DECKS[s.me].cards.slice();
+    const field = (s.me === 'random' || custom) ? R5.autoField(deck, Math.random, 'normal') : deck.slice(0, RULES.fieldSize);
     ui.form = { deck, field: field.slice(), sel: null };
     screenFormation();
   }
@@ -183,11 +195,12 @@
       h('div', { class: 'plan-ctl', style: 'justify-content:center' },
         h('button', { class: 'btn small', disabled: f.sel == null || f.field[f.sel] == null, onclick: () => { f.field[f.sel] = null; f.sel = null; screenFormation(); } }, '選んだ枠を外す'),
         h('button', { class: 'btn small', onclick: () => { f.field = R5.autoField(f.deck, Math.random, 'normal'); f.sel = null; screenFormation(); } }, 'おまかせ編成'),
-        ui.setup.me === 'random' ? h('button', { class: 'btn small', onclick: startFormation }, 'デッキを引き直す') : null),
+        ui.setup.me === 'random' ? h('button', { class: 'btn small', onclick: startFormation }, 'デッキを引き直す') : null,
+        ui.setup.me === 'custom' ? h('button', { class: 'btn small', onclick: screenBuilder }, 'デッキを作り直す') : null),
       h('div', { class: 'sec-title' }, `手札（残り${handCards.length}枚）　— 場に出さなかったカードは「しえん」に使えます`),
       hand,
       h('div', { class: 'footer-bar' },
-        h('button', { class: 'btn', onclick: screenSetup }, '← デッキ選択へ'),
+        h('button', { class: 'btn', onclick: ui.setup.me === 'custom' ? screenBuilder : screenSetup }, '← デッキ選択へ'),
         h('button', { class: 'btn primary big', disabled: !ok, onclick: startGame }, ok ? 'バトル開始！' : (cost > RULES.costLimit ? 'コストオーバー' : '5枚そろえてね'))))));
   }
   function onSlotClick(i) {
@@ -206,6 +219,83 @@
     if (cost > RULES.costLimit) { toast(`コストが${RULES.costLimit}を超えます（${cost}）`); return; }
     f.field = next; f.sel = null;
     screenFormation();
+  }
+
+  /* ================= デッキ構築（47枚から12枚） ================= */
+  const DKEY = 'r5.decks.v1';
+  function loadDecks() { try { const a = JSON.parse(localStorage.getItem(DKEY) || '[]'); return Array.isArray(a) ? a.filter((d) => d && Array.isArray(d.cards)) : []; } catch (e) { return []; } }
+  function storeDecks(a) { try { localStorage.setItem(DKEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
+
+  function screenBuilder() {
+    const b = ui.builder = ui.builder || { sel: (ui.customDeck || []).slice(), cost: 0, sup: '' };
+    const need = RULES.deckSize;
+    const cheap5 = b.sel.map((id) => CARDS[id].cost).sort((x, y) => x - y).slice(0, RULES.fieldSize).reduce((t, c) => t + c, 0);
+    const feasible = b.sel.length < RULES.fieldSize || cheap5 <= RULES.costLimit;
+    const ok = b.sel.length === need && feasible;
+    const list = CARDS.filter((c) => (!b.cost || c.cost === b.cost) && (!b.sup || c.support === b.sup));
+    const grid = h('div', { class: 'hand-grid' }, list.map((c) => {
+      const on = b.sel.includes(c.id);
+      return h('button', { class: 'hcard' + (on ? ' picked' : ''), 'aria-pressed': on, 'aria-label': `${c.name} コスト${c.cost}`,
+        onclick: () => {
+          if (on) b.sel = b.sel.filter((x) => x !== c.id);
+          else if (b.sel.length >= need) { toast(`${need}枚までです。外すカードを先に選んでください`); return; }
+          else b.sel.push(c.id);
+          const y = window.scrollY; screenBuilder(); window.scrollTo(0, y);
+        } },
+        h('div', { class: 'ucard' }, h('img', { src: thumb(c), alt: c.name, loading: 'lazy' }), zoomBtn(c.id)),
+        h('span', { class: 'tag' }, `コ${c.cost}・${c.attr}・${c.support}`));
+    }));
+    const strip = h('div', { class: 'thumbs deck-strip' }, b.sel.slice().sort((x, y) => CARDS[x].cost - CARDS[y].cost || x - y).map((id) =>
+      h('button', { class: 'strip-card', title: CARDS[id].name + '（タップで外す）', onclick: () => { b.sel = b.sel.filter((x) => x !== id); const y = window.scrollY; screenBuilder(); window.scrollTo(0, y); } },
+        h('img', { src: thumb(CARDS[id]), alt: CARDS[id].name }))));
+    const segBtns = (key, items) => h('div', { class: 'seg' }, items.map(([v, label]) => h('button', { 'aria-pressed': b[key] === v, onclick: () => { b[key] = v; screenBuilder(); } }, label)));
+    const saved = loadDecks();
+
+    mount(h('section', { class: 'screen' }, h('div', { class: 'wrap' },
+      h('div', { class: 'screen-head' }, h('h2', null, 'デッキを作る'), h('button', { class: 'btn small ghost', onclick: openHelp }, '？ あそびかた')),
+      h('p', { class: 'hint' }, `47枚から${need}枚を選びます。同じカードは1枚ずつ。次の画面で場に出す5枚（コスト${RULES.costLimit}以内）を選ぶので、コストの低いカードも入れておきましょう。`),
+      h('div', { class: 'cost-meter' }, 'えらんだ数 ', h('b', null, b.sel.length), ` / ${need}`),
+      b.sel.length ? strip : h('p', { class: 'hint', style: 'text-align:center' }, 'まだ選んでいません'),
+      !feasible ? h('p', { style: 'color:var(--bad);text-align:center' }, `安い5枚でもコスト${cheap5}になり、${RULES.costLimit}を超えます。低コストのカードを入れてください`) : null,
+      h('div', { class: 'plan-ctl', style: 'justify-content:center' },
+        h('button', { class: 'btn small', disabled: !b.sel.length, onclick: () => { b.sel = []; screenBuilder(); } }, 'ぜんぶ外す'),
+        h('button', { class: 'btn small', onclick: () => { const pool = R5.shuffle(CARDS.map((c) => c.id).filter((id) => !b.sel.includes(id)), Math.random); b.sel = b.sel.concat(pool.slice(0, need - b.sel.length)); screenBuilder(); } }, 'ランダムで埋める'),
+        h('button', { class: 'btn small', disabled: b.sel.length !== need, onclick: () => saveDeckDialog(b.sel) }, '保存'),
+        h('button', { class: 'btn small', disabled: !saved.length, onclick: () => loadDeckDialog(() => screenBuilder()) }, '保存したデッキ')),
+      h('div', { class: 'sec-title' }, 'カード一覧'),
+      h('div', { class: 'filters' },
+        segBtns('cost', [[0, 'コスト全部'], ...[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])]),
+        segBtns('sup', [['', 'しえん全部'], ...Object.keys(R5.SUPPORTS).map((k) => [k, R5.SUPPORTS[k].icon])])),
+      list.length ? grid : h('p', { class: 'hint' }, '条件に合うカードがありません'),
+      h('div', { class: 'footer-bar' },
+        h('button', { class: 'btn', onclick: screenSetup }, '← デッキ選択へ'),
+        h('button', { class: 'btn primary big', disabled: !ok, onclick: () => { ui.customDeck = b.sel.slice(); startFormationWith(ui.customDeck); } },
+          ok ? '編成へ →' : `あと${Math.max(0, need - b.sel.length)}枚`)))));
+  }
+
+  function saveDeckDialog(cards) {
+    const input = h('input', { type: 'text', maxlength: '16', placeholder: 'デッキ名', class: 'name-input', value: 'マイデッキ' });
+    const m = openModal(h('div', null, h('h2', null, 'デッキを保存'), input,
+      h('div', { class: 'mfoot' }, h('button', { class: 'btn', onclick: () => m.close() }, 'キャンセル'),
+        h('button', { class: 'btn primary', onclick: () => {
+          const a = loadDecks(); const name = input.value.trim() || 'マイデッキ';
+          const i = a.findIndex((d) => d.name === name);
+          if (i >= 0) a[i] = { name, cards: cards.slice() }; else a.push({ name, cards: cards.slice() });
+          m.close(); toast(storeDecks(a) ? `「${name}」を保存しました` : 'この環境では保存できませんでした');
+        } }, '保存'))));
+    input.select();
+  }
+  function loadDeckDialog(done) {
+    const m = openModal(h('div', null, h('h2', null, '保存したデッキ'), h('div', { id: 'deckList' }), h('div', { class: 'mfoot' }, h('button', { class: 'btn', onclick: () => m.close() }, 'とじる'))));
+    const render = () => {
+      const a = loadDecks();
+      $('#deckList', m.el).replaceChildren(...(a.length ? a.map((d, i) => h('div', { class: 'saved-deck' },
+        h('div', { class: 'thumbs' }, d.cards.slice(0, 6).map((id) => CARDS[id] ? h('img', { src: thumb(CARDS[id]), alt: '' }) : null)),
+        h('b', null, d.name),
+        h('button', { class: 'btn small primary', onclick: () => { ui.builder.sel = d.cards.filter((id) => CARDS[id]).slice(0, RULES.deckSize); m.close(); done(); } }, '読み込む'),
+        h('button', { class: 'btn small', onclick: () => { a.splice(i, 1); storeDecks(a); render(); } }, '削除'))) : [h('p', { class: 'hint' }, '保存したデッキはありません')]));
+    };
+    render();
   }
 
   /* ================= ゲーム開始 ================= */
