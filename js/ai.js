@@ -63,17 +63,19 @@
       }
       case 'sup': {
         const sup = s.support, name = sup.card.support;
+        const tu = view.order[opt.target];
         if (name === 'ヒール') {
-          const t = view.order[opt.target];
-          const miss = t.maxHp - t.hp;
+          const miss = tu.maxHp - tu.hp;
           return miss >= 2 ? 2.5 + miss : (miss === 1 ? 1.2 : -1);
         }
         // 後でこうげきできるラウンドが残っている場合だけ価値がある
         let later = 0;
-        for (let q = r + 1; q < RULES.rounds; q++) if (RULES.roundAgiReq[q] <= 6) later++;
-        const need = Math.max(0, RULES.maxAttacksPerTurn - view.atk);
-        if (later < 1 || need < 1) return name === 'センス' || name === 'パリィ' ? 0.8 : -0.5;
-        return { 'ブレイク': 3.1, 'ヒット': 2.7, 'クイック': 2.6, 'センス': 2.4, 'パリィ': 2.2 }[name] || 1.5;
+        for (let q = r + 1; q < RULES.rounds; q++) if (RULES.roundAgiReq[q] <= tu.card.agi) later++;
+        const base = { 'ブレイク': 3.1, 'ヒット': 2.7, 'クイック': 2.6, 'センス': 2.4, 'パリィ': 2.2 }[name] || 1.5;
+        const atkUse = ['ブレイク', 'ヒット', 'クイック'].includes(name);
+        if (atkUse && (later < 1 || view.atk >= RULES.maxAttacksPerTurn)) return -0.5;
+        // 攻撃を受けやすい（ATKが高い）相手に、守りのしえんを。攻撃側にはATKの高いユニットへ
+        return base + (atkUse ? tu.card.atk * 0.15 : tu.card.cost * 0.2) - (opt.target ? 0.05 : 0);
       }
       case 'move': {
         const f = view.order[opt.a], b = view.order[opt.b];

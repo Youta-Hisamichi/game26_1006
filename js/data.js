@@ -74,6 +74,7 @@
     roundAgiReq: [6, 4, 0, 0, 0], // 1R は AGI6以上、2R は AGI4以上のユニットのみこうげき可
     critRoll: 12,        // 2D6 がこの値以上でクリティカル（DEF無効）
     healAmount: 2,
+    watchMax: 7,
   };
 
   // しえんの効果（説明は画面表示用）

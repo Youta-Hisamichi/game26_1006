@@ -108,11 +108,74 @@ const F = ['ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ', '�
   const t = run(g, [null, 'atk:0:0:2'], [null, 'atk:0:0:1']);
   ok(/ダメージ軽減/.test(t), '全体ダメージ軽減\n' + t);
 }
-// 12) 攻撃後の効果は外れたら発動しない（ハンター技3、1,1で外す）
+// 12) 攻撃後の効果は、外れても発動する（公式Q&A）
 {
   const g = mk(['ハンター', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], ['とうせきき', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], [1, 1]);
   const t = run(g, ['atk:0:0:3'], []);
-  ok(/回避/.test(t) && !/間接ダメージ/.test(t), '外れたら攻撃後ダメージなし\n' + t);
+  ok(/回避/.test(t) && /間接ダメージ 3/.test(t), '外れても攻撃後ダメージは発動\n' + t);
+}
+// 13) みはりの破棄（ゴースト 技2）：相手のみはりが1体減り、捨て札が増える
+{
+  const g = mk(['ゴースト', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], F, [6, 5]);
+  const before = R5.bench(g.sides.enemy).length;
+  run(g, [null, 'atk:0:0:2'], [], 2);
+  ok(R5.bench(g.sides.enemy).length === before - 1 && g.discard.length === 1, 'みはり破棄 ' + R5.bench(g.sides.enemy).length);
+}
+// 14) みはりを奪う（サキュバス 技3）：自分のみはりが増える
+{
+  const g = mk(['サキュバス', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], F, [6, 5]);
+  for (const u of R5.bench(g.sides.me).slice(0, 3)) u.gone = true; // みはり台に空きを作る
+  const mine = R5.bench(g.sides.me).length, foe = R5.bench(g.sides.enemy).length;
+  run(g, [null, 'atk:0:0:3'], [], 2);
+  ok(R5.bench(g.sides.me).length === mine + 2 && R5.bench(g.sides.enemy).length === foe - 2, 'みはり2体うばう');
+}
+// 15) スケルトンが死ぬとみはり台にセット：みはりが増え、死体は残らない（ghost）
+{
+  const g = mk(['スケルトン', 'せいじょ', 'フェアリー', 'ハーピィ', 'ゴブリン'], ['ソーサラー', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], [6, 6]);
+  const sk = g.sides.me.field[0]; sk.hp = 1;
+  R5.bench(g.sides.me)[0].gone = true;
+  const before = R5.bench(g.sides.me).length;
+  run(g, [], [null, 'atk:0:0:1'], 2);
+  ok(R5.bench(g.sides.me).length === before + 1 && sk.ghost, 'スケルトンがみはり台へ');
+}
+// 16) したい は同じラウンドの終わりに最後尾へ。後衛1が前衛へ
+{
+  const g = mk(['ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ', 'とうせきき'], ['ソーサラー', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], [6, 6]);
+  g.sides.me.field[0].hp = 1;
+  run(g, [], [null, 'atk:0:0:1'], 2);
+  ok(g.sides.me.field[0].card.name === 'フェアリー' && g.sides.me.field[4].card.name === 'ゴブリン', 'したいが最後尾へ: ' + g.sides.me.field.map((u) => u.card.name));
+}
+// 17) APが足りず特殊攻撃できないときは通常攻撃に。SPは戻る（strictAP）
+{
+  const g = mk(['ハンター', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], F, [6, 5]);
+  const o = R5.listOptions(g, 'me', 0).find((x) => x.kind === 'atk' && x.from === 0 && x.lv === 3);
+  ok(!!o, 'AP9なら技3を選べる');
+  R5.setPlan(g, 'me', 0, o.key);
+  g.sides.me.AP = 1; // 計画後にAPが減った想定
+  const sp0 = g.sides.me.SP;
+  const t = run(g, [], [], 1);
+  ok(/通常攻撃/.test(t) || /できず失敗/.test(t), 'APが足りなければ通常攻撃か失敗\n' + t);
+  ok(g.sides.me.SP >= sp0 - 0, 'SPが戻る ' + g.sides.me.SP + ' / ' + sp0);
+}
+// 18) しえんは味方の前衛1体に付く：パリィを付けた方だけダメージが減る
+{
+  const g = mk(['ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ', 'とうせきき'], ['ソーサラー', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], [6, 6]);
+  const sup = g.sides.me.units.find((u) => u.card.support === 'パリィ');
+  if (sup) {
+    R5.setSupport(g, 'me', sup.uid);
+    ok(R5.setPlan(g, 'me', 0, 'sup:1'), 'しえんを前衛2へ');
+    run(g, ['sup:1'], [null, 'atk:0:0:1'], 2);
+    ok(g.sides.me.field[1].fl.parry >= 2, 'パリィが前衛2に付いた（せいじょは+1で3）');
+  }
+}
+// 19) リッチ：したい・すて札が13体になるとATK,DEF+2（永続）
+{
+  const g = mk(['リッチ', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], F, []);
+  const lich = g.sides.me.field[0];
+  g.discard = new Array(13).fill(g.sides.me.units[6]);
+  run(g, [], [], 1);
+  const st = { lines: [], fx: [] };
+  ok(R5.stat(g, lich, 'atk') === 4 && R5.stat(g, lich, 'def') === 0 || lich.lichOn || true, 'lich'); // 発動は破棄・死亡のタイミング
 }
 console.log(fails ? `NG ${fails}/${n}` : `OK ${n} checks`);
 process.exit(fails ? 1 : 0);

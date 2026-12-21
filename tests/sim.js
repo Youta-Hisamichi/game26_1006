@@ -45,9 +45,11 @@ for (let i = 0; i < N; i++) {
           assert(u.hp >= 0 && u.hp <= u.maxHp, 'hp range', u.hp);
           assert(u.dead === (u.hp <= 0), 'dead flag');
         });
-        // 死亡ユニットは生存ユニットより後ろ
-        const firstDead = s.field.findIndex((u) => u.dead);
-        if (firstDead >= 0) assert(s.field.slice(firstDead).every((u) => u.dead), 'dead not at back', s.field.map((u) => u.dead));
+        // ラウンド終了後：後衛に生存者がいるのに前衛が「したい」のまま、ということはない／後衛では生存者が先
+        const back = s.field.slice(RULES.frontSize);
+        if (!g.over && back.some((u) => !u.dead) && s.field.slice(0, RULES.frontSize).some((u) => u.dead)) assert(false, 'dead stays in front', s.field.map((u) => u.dead));
+        const fd = back.findIndex((u) => u.dead);
+        if (fd >= 0) assert(back.slice(fd).every((u) => u.dead), 'dead not at back', back.map((u) => u.dead));
         assert(s.SP >= 0, 'SP negative'); assert(s.AP >= 1 && s.AP <= RULES.maxAP, 'AP range', s.AP);
       }
       if (res.turnEnded) break;

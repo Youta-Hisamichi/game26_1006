@@ -38,7 +38,7 @@
 
   /* ================= 設定 ================= */
   const SKEY = 'r5.settings.v1';
-  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: false, level: 'normal' }, (() => {
+  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, level: 'normal' }, (() => {
     try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; }
   })());
   function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* 保存できなくても遊べる */ } }
@@ -419,10 +419,17 @@
       h('span', { class: 'who' }, isMe ? 'あなた' : `相手：${ui.enemyTitle}`),
       h('span', { class: 'res', title: 'AP：この数値以上の技が使える。ユニットが倒れる／ターンが進むと増える' }, h('img', { src: 'assets/AP.png', alt: 'AP' }), `AP ${sd.AP}`),
       h('span', { class: 'res', title: 'SP：ガードや強いこうげきに使う。回復しない' }, h('img', { src: 'assets/SP.png', alt: 'SP' }), `SP ${sd.SP}`, spUse ? h('small', null, `→${sd.SP - spUse}`) : null),
+      h('span', { class: 'res', title: 'みはり台：しえんに使えるユニットの数（最大7）' }, `みはり ${sd.watch}`),
       flags, supEl);
 
     const slots = sd.field.map((fu, i) => {
       const c = CARDS[fu.cardId], front = i < RULES.frontSize;
+      if (fu.ghost) { // みはり台にセットされたユニットの跡地（ここへは移動できない）
+        return h('div', { class: 'slot ' + (front ? 'front' : 'back') },
+          h('span', { class: 'lbl ' + SLOT_CLS[key][i] }, R5.SLOT_NAMES[key][i]),
+          h('div', { class: 'ucard dead', dataset: { uid: fu.uid } }, h('img', { src: EMPTY, alt: '空き' })),
+          h('div', { class: 'hpbar', 'aria-hidden': 'true' }), h('div', { class: 'hptext' }, 'みはり台へ'), h('div', { class: 'mini' }, '空き'));
+      }
       const ratio = fu.hp / fu.maxHp;
       const unit = unitByUid(fu.uid);
       const lbl = R5.SLOT_NAMES[key][i];
@@ -553,7 +560,7 @@
 
     // しえん
     const sups = opts.filter((o) => o.kind === 'sup');
-    const gs = h('div', { class: 'act-group' }, h('h4', null, '✨ しえん（1ターン1回・使うとカードは消費）'));
+    const gs = h('div', { class: 'act-group' }, h('h4', null, '✨ しえん（味方の前衛1体に付ける・1ターン1回・使うとカードは消費）'));
     if (sups.length) gs.append(h('div', { class: 'act-grid' }, sups.map((o) => optBtn(o))));
     else gs.append(h('p', { class: 'why' }, me.support ? (view.sup ? 'このターンはもう使っています' : '') : 'しえんユニットが選ばれていません（上のしえん欄から選べます）'));
     groups.push(gs);
@@ -703,7 +710,7 @@
         <tr><td>⚔ 技1〜3</td><td>前列のユニットで相手の前列を攻撃。カードに書かれた3つの技から選びます。命中判定は2D6で相手のAGI以上なら命中。技ごとに必要AP（AP以上でないと使えない）とSP消費、追加効果（DEF+2、ATK+3、2回攻撃、攻撃後ダメージなど）があります。</td></tr>
         <tr><td>🛡 ガード×N</td><td>SPをN使い、このラウンドの被ダメージを-N</td></tr>
         <tr><td>↔ いどう</td><td>前列と後列のユニットを入れ替える</td></tr>
-        <tr><td>✨ しえん</td><td>しえんユニットの効果を発動（1ターン1回、使うとカードは消費）</td></tr>
+        <tr><td>✨ しえん</td><td>みはり台のユニットを1体選び、その支援効果を<b>味方の前衛1体</b>に付ける（1ターン1回、使うとカードは捨て札へ）。効果はターン終了まで続きます。</td></tr>
       </table>
       <p>こうげきは<b>1ターン2回まで</b>。1ラウンド目はAGI6以上、2ラウンド目はAGI4以上のユニットしかこうげきできません。</p>
       <h3>ダメージ</h3>
@@ -716,6 +723,13 @@
         <li><b>AP上限±n</b>：自軍（または相手）のAPが増減します（1〜9）。<b>SPマーカー</b>：SPが1増えます。</li>
         <li><b>特性</b>は常に働きます。ユニットが倒れたとき・移動したとき・攻撃を回避したときなど、条件を満たすと自動で発動します。</li>
         <li>「みはり台」「そうび」「したい」などの仕組みが必要な効果は、まだ動きません（カード詳細に「未実装」と表示）。</li>
+      </ul>
+      <h3>みはり台と技の使い方</h3>
+      <ul>
+        <li>12枚のうち場に出さない7枚は<b>みはり</b>です。しえんに使う／技で破棄・うばわれる／スケルトンのように死亡時にセットされる、などで増減します。みはり台は最大7体。</li>
+        <li>こうげきに置いたSPで使える技のうち、<b>SPがいちばん高い技</b>が使われます。APが足りないと通常攻撃になり、通常攻撃もできないとこうげきは失敗（SPは戻ります）。</li>
+        <li>たおれたユニット（したい）はそのラウンドの終わりに最後尾へ移動し、後衛が前衛に上がります。</li>
+        <li>5ターン終了時にコスト合計が同点なら、2D6で高い方が勝ちです。</li>
       </ul>
       <h3>AP と SP</h3>
       <ul>
@@ -739,7 +753,7 @@
     const m = openModal(h('div', null, h('h2', null, 'せってい'),
       h('div', { class: 'setting-row' }, h('div', null, 'バトルの速さ', h('small', null, 'オート再生時の間隔')), seg('speed', [['slow', 'ゆっくり'], ['normal', 'ふつう'], ['fast', 'はやい']])),
       h('div', { class: 'setting-row' }, h('div', null, 'オート再生', h('small', null, 'OFFにすると「次へ」で1歩ずつ進みます')), sw('auto', renderPlanBoxOnly)),
-      h('div', { class: 'setting-row' }, h('div', null, 'カードのAPコストを厳密に適用', h('small', null, 'ONだと「こうげき1」にもカードのAP（赤丸）が必要になります。次のゲームから有効')), sw('strictAP')),
+      h('div', { class: 'setting-row' }, h('div', null, 'カードのAPコストを厳密に適用', h('small', null, 'ONだと通常攻撃（技1）にもカードのAP（赤丸）が必要になります（原作ルール）。次のゲームから有効')), sw('strictAP')),
       h('div', { class: 'mfoot' }, h('button', { class: 'btn primary', onclick: () => m.close() }, 'とじる'))));
   }
 
