@@ -1,5 +1,5 @@
 /* AI 同士で大量に対戦させ、エンジンの不変条件を検査するスモークテスト。 node tests/sim.js [対戦数] */
-require('../js/data.js'); require('../js/engine.js'); require('../js/ai.js');
+require('../js/data.js'); require('../js/skills.js'); require('../js/engine.js'); require('../js/ai.js');
 const R5 = globalThis.R5, RULES = R5.RULES;
 const N = +process.argv[2] || 600;
 let fail = 0;

@@ -69,7 +69,8 @@
   function makeSide(key, cfg) {
     const units = cfg.deck.map((cid, i) => {
       const card = R5.CARDS[cid];
-      return { uid: key[0] + i, side: key, card, hp: card.hp, maxHp: card.hp, dead: false, used: false };
+      return { uid: key[0] + i, side: key, card, hp: card.hp, maxHp: card.hp, dead: false, used: false,
+        rm: {}, rmCarry: null, moved: false, fired: {}, indUsed: 0, shieldUsed: 0 };
     });
     const taken = new Set();
     const field = cfg.field.map((cid) => {
@@ -84,7 +85,7 @@
       support: null,
       plan: new Array(RULES.rounds).fill(null),
       flags: freshFlags(),
-      roundDef: 0,
+      roundDef: 0, rAllRed: 0,
     };
   }
   function freshFlags() { return { sense: false, hit: false, brk: false, parry: false, quick: false }; }
@@ -110,11 +111,166 @@
   const bench = (side) => side.units.filter((u) => !side.field.includes(u) && !u.used && u !== side.support);
   const supportCandidates = (side) => bench(side);
 
+  /* ---------- 技・特性（効果の計算） ---------- */
+  const hasAttr = (card, a) => card.attr.split('/').includes(a);
+  const sideOf = (game, u) => game.sides[u.side];
+  const foeOf = (game, u) => game.sides[other(u.side)];
+  const fieldAlive = (side) => side.field.filter(alive);
+  const clampAP = (n) => Math.max(1, Math.min(RULES.maxAP, n));
+  const lnTo = (st, cls, text) => st.lines.push({ cls, text });
+  const hpRatio = (u) => u.hp / u.maxHp;
+
+  // 条件（技の cond、特性の if）。opp は「いま向き合っている相手ユニット」
+  function condOK(game, u, c, opp) {
+    if (!c) return true;
+    const me = sideOf(game, u);
+    if (c.round != null && game.round + 1 !== c.round) return false;
+    if (c.turnGE != null && game.turn < c.turnGE) return false;
+    if (c.even && (game.round + 1) % 2 !== 0) return false;
+    if (c.allies && fieldAlive(me).filter((x) => hasAttr(x.card, c.allies[0])).length < c.allies[1]) return false;
+    if (c.spMin != null && me.SP < c.spMin) return false;
+    if (c.oppCostLE != null && !(opp && opp.card.cost <= c.oppCostLE)) return false;
+    if (c.agiHigher && !(opp && stat(game, u, 'agi') > stat(game, opp, 'agi'))) return false;
+    return true;
+  }
+  // 能力値 = カードの値 + このラウンドの補正 + 特性による補正
+  function stat(game, u, key, opp) {
+    let v = (key === 'cost' || key === 'atk' || key === 'agi' ? u.card[key] : 0) + ((u.rm && u.rm[key]) || 0);
+    const p = u.card.passive;
+    if (p && p.mods) {
+      for (const m of p.mods) {
+        if (m[key] == null || !condOK(game, u, m.if, opp)) continue;
+        v += m[key] === 'cost' ? u.card.cost : m[key];
+      }
+    }
+    return v;
+  }
+  function addRm(u, mods) {
+    for (const k of Object.keys(mods)) {
+      if (k === 'ap' || k === 'allRed') continue;
+      u.rm[k] = (u.rm[k] || 0) + mods[k];
+    }
+  }
+
+  function trigCond(game, u, c, ctx) {
+    c = c || {};
+    if (!condOK(game, u, c, ctx.opp)) return false;
+    if (c.partnerAttr && !(ctx.partner && hasAttr(ctx.partner.card, c.partnerAttr))) return false;
+    if (c.toBack && !ctx.toBack) return false;
+    if (c.toFront && !ctx.toFront) return false;
+    if (c.hpLE != null && !(u.hp <= c.hpLE)) return false;
+    if (c.deadNotAttr && c.deadNotAttr.some((a) => hasAttr(ctx.dead.card, a))) return false;
+    return true;
+  }
+  // 特性のきっかけ（evade/death/anyDeath/damaged/move/hit/crit/start）
+  function fire(game, u, evt, ctx, st) {
+    const p = u.card.passive;
+    if (!p || !p.trig || (evt !== 'death' && !alive(u))) return;
+    p.trig.forEach((t, i) => {
+      if (t.on !== evt || !trigCond(game, u, t.if, ctx)) return;
+      if (t.once) {
+        const key = i + ':' + (t.once === 'turn' ? game.turn : 0);
+        if (u.fired[key]) return;
+        u.fired[key] = 1;
+      }
+      for (const op of t.ops) runOp(game, u, op, Object.assign({ passive: true }, ctx), st);
+    });
+  }
+
+  function healUnit(game, t, n, st, src) {
+    if (!alive(t) || n <= 0) return;
+    const before = t.hp;
+    t.hp = Math.min(t.maxHp, t.hp + n);
+    if (t.hp === before) return;
+    lnTo(st, 'heal', `${src}：${t.card.name}のHPが ${t.hp - before} 回復！（HP${t.hp}/${t.maxHp}）`);
+    st.fx.push({ t: 'heal', uid: t.uid, amount: t.hp - before });
+  }
+  function healTargets(game, u, who) {
+    const s = sideOf(game, u);
+    if (who === 'self') return [u];
+    if (who === 'all') return fieldAlive(s);
+    let pool = fieldAlive(s);
+    if (who.startsWith('attr:')) pool = pool.filter((x) => hasAttr(x.card, who.slice(5)));
+    pool = pool.filter((x) => x.hp < x.maxHp).sort((a, b) => hpRatio(a) - hpRatio(b));
+    return pool.slice(0, 1);
+  }
+
+  // 間接ダメージ（こうげきの命中以外で受けるダメージ。DEFは関係なし）
+  function indirectDamage(game, t, n, st, src) {
+    if (!alive(t) || n <= 0) return;
+    if (t.rm.noInd) { lnTo(st, 'note', `${src}：${t.card.name}は間接ダメージを受けない`); return; }
+    const p = t.card.passive;
+    if (p && p.indRed && t.indUsed < p.indRed.perTurn) {
+      t.indUsed++; n -= p.indRed.n;
+      lnTo(st, 'note', `${t.card.name}の特性：間接ダメージ-${p.indRed.n}`);
+    }
+    if (n <= 0) return;
+    t.hp -= n;
+    lnTo(st, 'dmg', `${src}：${t.card.name}に間接ダメージ <b class="dmg-n">${n}</b>`);
+    st.fx.push({ t: 'dmg', uid: t.uid, amount: n, crit: false, ind: true });
+    if (t.hp <= 0) kill(game, sideOf(game, t), t, st);
+    else fire(game, t, 'damaged', {}, st);
+  }
+
+  // 技・特性の追加効果 1つぶんを実行
+  function runOp(game, u, op, ctx, st) {
+    const s = sideOf(game, u), o = foeOf(game, u);
+    const src = ctx.passive ? `${u.card.name}の特性` : `${u.card.name}の技`;
+    switch (op.op) {
+      case 'sp':
+        s.SP += op.n;
+        lnTo(st, 'sup', `${src}：SPマーカーを${op.n}つ得た（SP${s.SP}）`);
+        break;
+      case 'apFoe':
+        o.AP = clampAP(o.AP + op.n);
+        lnTo(st, 'note', `${src}：${WHO[o.key]}のAP上限${op.n > 0 ? '+' : ''}${op.n}（AP${o.AP}）`);
+        break;
+      case 'heal':
+        for (const t of healTargets(game, u, op.who)) healUnit(game, t, op.n, st, src);
+        break;
+      case 'dmg': {
+        const n = op.n === 'cost' ? stat(game, u, 'cost') : op.n;
+        let ts = [];
+        if (op.to === 'target') ts = [ctx.tgt];
+        else if (op.to === 'foeFront') ts = o.field.slice(0, RULES.frontSize);
+        else if (op.to === 'foeAcross') { const i = s.field.indexOf(u); ts = i >= 0 && i < RULES.frontSize ? [o.field[i]] : []; }
+        else if (op.to.startsWith('foeNonAttr:')) ts = fieldAlive(o).filter((x) => !hasAttr(x.card, op.to.slice(11)));
+        for (const t of ts) indirectDamage(game, t, n, st, src);
+        break;
+      }
+      case 'swap': {
+        const i = s.field.indexOf(u), j = 1 - i;
+        if (i < 0 || i >= RULES.frontSize || !alive(s.field[j])) break;
+        const v = s.field[j];
+        s.field[i] = v; s.field[j] = u;
+        lnTo(st, 'move', `${src}：${u.card.name}と${v.card.name}が入れ替わった`);
+        st.fx.push({ t: 'move', side: u.side, a: u.uid, b: v.uid });
+        break;
+      }
+      case 'self': addRm(u, op.mods || {}); if (op.noInd) u.rm.noInd = true; break;
+      case 'allies':
+        for (const x of fieldAlive(s)) if (hasAttr(x.card, op.attr)) addRm(x, op.mods);
+        break;
+      case 'bonusAttack':
+        if (!ctx.noChain && alive(u) && alive(ctx.tgt)) {
+          const sk = u.card.skills[op.skill - 1];
+          lnTo(st, 'atk', `${src}：SPを使わず「${sk.name}」で追撃！`);
+          strike(game, u.side, u, ctx.tgt, sk, st, { noChain: true });
+        }
+        break;
+    }
+  }
+
   /* ---------- 計画（プランニング） ---------- */
-  const SP_COST_LV = [0, 0, 1, 2];
+  function spCostOf(unit, lv) {
+    const sk = unit.card.skills[lv - 1];
+    let sp = sk.sp;
+    if (sk.fx.spDiscount && unit.hp <= sk.fx.spDiscount.hpLE) sp -= sk.fx.spDiscount.n;
+    return Math.max(0, sp);
+  }
   function actionCost(a) {
     if (!a) return 0;
-    if (a.kind === 'atk') return SP_COST_LV[a.lv];
+    if (a.kind === 'atk') return a.sp || 0;
     if (a.kind === 'guard') return a.n;
     return 0;
   }
@@ -145,8 +301,8 @@
   const mk = (o) => { o.key = actionKey(o); return o; };
 
   function apNeeded(game, unit, lv) {
-    if (lv === 1) return game.opts.strictAP ? unit.card.ap[0] : 1;
-    return unit.card.ap[lv - 1];
+    if (lv === 1) return game.opts.strictAP ? unit.card.skills[0].ap : 1;
+    return unit.card.skills[lv - 1].ap;
   }
 
   // その時点で選べる行動の一覧
@@ -164,8 +320,11 @@
           if (!alive(o.field[to])) continue;
           for (let lv = 1; lv <= 3; lv++) {
             if (s.AP < apNeeded(game, u, lv)) continue;
-            if (v.sp < SP_COST_LV[lv]) continue;
-            out.push(mk({ kind: 'atk', from, to, lv }));
+            const sp = spCostOf(u, lv);
+            if (v.sp < sp) continue;
+            const opt = mk({ kind: 'atk', from, to, lv });
+            opt.sp = sp;
+            out.push(opt);
           }
         }
       }
@@ -234,10 +393,13 @@
     const order = r == null ? s.field : planView(s, r).order;
     const nm = (u) => (u ? u.card.name : '？');
     switch (a.kind) {
-      case 'atk':
-        return { icon: '⚔', short: 'こうげき' + a.lv, title: `こうげき${a.lv}`,
+      case 'atk': {
+        const sk = order[a.from] ? order[a.from].card.skills[a.lv - 1] : null;
+        const nmSk = sk ? sk.name : 'こうげき' + a.lv;
+        return { icon: '⚔', short: nmSk, title: nmSk, skill: sk,
           detail: `${SLOT[sideKey][a.from]}（${nm(order[a.from])}）→ ${SLOT[other(sideKey)][a.to]}（${nm(o.field[a.to])}）`,
           route: `${SLOT[sideKey][a.from]}→${SLOT[other(sideKey)][a.to]}` };
+      }
       case 'guard':
         return { icon: '🛡', short: 'ガード×' + a.n, title: 'ガード', detail: `防御+${a.n}（SP${a.n}消費）`, route: '' };
       case 'move':
@@ -276,10 +438,17 @@
       s.plan = s.plan.map((a) => a || mk({ kind: 'pass' }));
       s.SP -= planSpend(s); // SP は計画の確定時に消費
       if (s.SP < 0) throw new Error('SP underflow');
-      s.roundDef = 0;
+      s.roundDef = 0; s.rAllRed = 0;
+      for (const u of s.units) { u.rm = {}; u.rmCarry = null; u.moved = false; }
     }
     game.phase = 'battle';
     game.round = 0;
+    // ゲーム開始時の特性（味方の属性がそろっているとSPマーカー、など）
+    if (game.turn === 1) {
+      const st = { lines: [], fx: [] };
+      for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) fire(game, u, 'start', {}, st);
+      game.preLines = st.lines;
+    }
     return true;
   }
 
@@ -307,10 +476,16 @@
     const acts = { me: S.me.plan[r], enemy: S.enemy.plan[r] };
     let st = mkStep();
     ln(st, 'head', `━ ${game.turn}ターン目 ${r + 1}ラウンド目 ━`);
+    if (game.preLines) { for (const l of game.preLines) st.lines.push(l); game.preLines = null; }
+    for (const k of ['me', 'enemy']) { // ラウンドごとの補正をリセット（「次のラウンド終了まで」の分は持ち越し）
+      S[k].rAllRed = 0;
+      for (const u of S[k].units) { u.rm = u.rmCarry || {}; u.rmCarry = null; u.moved = false; }
+    }
     for (const k of ['me', 'enemy']) {
       const d = describeAction(game, k, acts[k], null);
       ln(st, 'decl-' + k, `${WHO[k]}：${d.icon} ${d.title}　${d.detail}`);
-      S[k].roundDef = acts[k].kind === 'guard' ? acts[k].n : (acts[k].kind === 'atk' && acts[k].lv === 2 ? 2 : 0);
+      S[k].roundDef = acts[k].kind === 'guard' ? acts[k].n : 0;
+      if (acts[k].kind === 'atk') declareSkill(game, k, acts[k], st);
       st.fx.push({ t: 'declare', side: k, round: r, action: acts[k], desc: d });
     }
 
@@ -343,6 +518,20 @@
       checkWipeout(game, steps);
     }
 
+    if (!game.over) {
+      st = mkStep();
+      for (const k of ['me', 'enemy']) {
+        for (const u of S[k].field.slice()) {
+          const p = u.card.passive;
+          if (alive(u) && p && p.roundLoss && u.hp > 1) {
+            u.hp = Math.max(1, u.hp - p.roundLoss);
+            ln(st, 'dmg', `${u.card.name}の特性：ラウンド終了時にHP-${p.roundLoss}（HP${u.hp}）`);
+            st.fx.push({ t: 'dmg', uid: u.uid, amount: p.roundLoss, crit: false, ind: true });
+          }
+        }
+      }
+      if (st.lines.length) finish(st);
+    }
     game.round++;
     let turnEnded = false;
     if (!game.over && game.round >= RULES.rounds) {
@@ -367,6 +556,9 @@
         s.field[a.a] = y; s.field[a.b] = x;
         ln('move', `${me}は ${x.card.name} と ${y.card.name} の位置を入れ替えた`);
         st.fx.push({ t: 'move', side: k, a: x.uid, b: y.uid });
+        x.moved = y.moved = true;
+        fire(game, x, 'move', { partner: y, toBack: true, toFront: false }, st); // x: 前列→後列
+        fire(game, y, 'move', { partner: x, toBack: false, toFront: true }, st);  // y: 後列→前列
         break;
       }
       case 'sup': supportAction(game, k, a, st); break;
@@ -393,7 +585,7 @@
         const t = s.field[a.target];
         if (!alive(t)) { ln('note', '回復対象が倒れていて失敗…'); break; }
         const before = t.hp;
-        t.hp = Math.min(t.maxHp, t.hp + RULES.healAmount);
+        t.hp = Math.min(t.maxHp, t.hp + RULES.healAmount + ((t.card.passive && t.card.passive.healBonus) || 0));
         ln('heal', `${t.card.name}のHPが ${t.hp - before} 回復！（HP${t.hp}/${t.maxHp}）`);
         st.fx.push({ t: 'heal', uid: t.uid, amount: t.hp - before });
         break;
@@ -401,53 +593,139 @@
     }
   }
 
+  // こうげき宣言時に、技の補正（DEF+2・AGI+3など）を掛ける
+  function declareSkill(game, k, a, st) {
+    const s = game.sides[k];
+    const u = s.field[a.from];
+    if (!alive(u)) return;
+    const sk = u.card.skills[a.lv - 1], fx = sk.fx;
+    if (fx.noInd) u.rm.noInd = true;
+    if (!fx.mods || !condOK(game, u, fx.cond, null)) return;
+    addRm(u, fx.mods);
+    if (fx.mods.allRed) s.rAllRed += fx.mods.allRed;
+    if (fx.dur2) {
+      const c = {};
+      for (const key of Object.keys(fx.mods)) if (key !== 'ap' && key !== 'allRed') c[key] = fx.mods[key];
+      if (fx.noInd) c.noInd = true;
+      u.rmCarry = c;
+    }
+  }
+
+  function modText(m) {
+    const names = { atk: 'ATK', def: 'DEF', agi: 'AGI', hit: '命中', ct: 'CT値', red: 'ダメージ-' };
+    return Object.keys(m).filter((k) => names[k] && m[k]).map((k) => (k === 'red' ? names[k] + m[k] : names[k] + (m[k] > 0 ? '+' : '') + m[k])).join('、');
+  }
+
   function attack(game, k, a, st) {
     const s = game.sides[k], o = game.sides[other(k)];
-    const ln = (cls, text) => st.lines.push({ cls, text });
     const att = s.field[a.from], tgt = o.field[a.to];
+    const ln = (cls, text) => st.lines.push({ cls, text });
     if (!alive(att) || !alive(tgt)) { ln('note', `${WHO[k]}のこうげき：対象が倒れていて失敗…`); return; }
-    ln('atk', `${WHO[k]}の こうげき${a.lv}！　${att.card.name} → ${tgt.card.name}`);
-    st.fx.push({ t: 'atk', from: att.uid, to: tgt.uid, side: k });
+    const sk = att.card.skills[a.lv - 1], fx = sk.fx;
+    const ms = fx.mods && condOK(game, att, fx.cond, null) ? modText(fx.mods) : '';
+    ln('atk', `${WHO[k]}の 技「${sk.name}」！　${att.card.name} → ${tgt.card.name}${ms ? `（${ms}）` : ''}`);
+    if (fx.todo) ln('note', `※この技の一部は未実装です：${fx.todo}`);
+    st.fx.push({ t: 'atk', from: att.uid, to: tgt.uid, side: k, skill: sk.name });
+
+    if (fx.mods && fx.mods.ap && condOK(game, att, fx.cond, null)) {
+      s.AP = clampAP(s.AP + fx.mods.ap);
+      ln('note', `${WHO[k]}のAP上限${fx.mods.ap > 0 ? '+' : ''}${fx.mods.ap}（AP${s.AP}）`);
+    }
+    const ops = fx.ops || [];
+    for (const op of ops) if (op.at === 'use') runOp(game, att, op, { tgt }, st);
+
+    let last = { roll: 0 };
+    const hits = fx.hits || 1;
+    for (let i = 0; i < hits; i++) {
+      if (!alive(att) || !alive(tgt)) break;
+      if (hits > 1) ln('note', `── ${i + 1}回目のこうげき ──`);
+      last = strike(game, k, att, tgt, sk, st, {});
+    }
+    for (const op of ops) {
+      if (op.at !== 'post' || !alive(att)) continue;
+      if (op.rollMin != null && last.roll < op.rollMin) continue;
+      runOp(game, att, op, { tgt, roll: last.roll }, st);
+    }
+  }
+
+  // 1回の命中判定とダメージ
+  function strike(game, k, att, tgt, sk, st, opt) {
+    const s = game.sides[k], o = game.sides[other(k)];
+    const ln = (cls, text) => st.lines.push({ cls, text });
+    const fx = sk.fx || {};
+    const ops = fx.ops || [];
+    const res = { hit: false, crit: false, roll: 0 };
+    const onMiss = () => {
+      for (const op of ops) if (op.at === 'miss' && alive(att)) runOp(game, att, op, { tgt, roll: res.roll }, st);
+      fire(game, tgt, 'evade', { opp: att }, st);
+    };
 
     // センス（相手が回避）。ヒットなら無効化。
     if (o.flags.sense) {
       o.flags.sense = false;
       if (s.flags.hit) ln('note', '相手のセンスは「ヒット」で無効化された！');
-      else { ln('miss', 'センスで自動回避された！'); st.fx.push({ t: 'miss', uid: tgt.uid }); return; }
+      else { ln('miss', 'センスで自動回避された！'); st.fx.push({ t: 'miss', uid: tgt.uid }); onMiss(); return res; }
     }
 
     const d1 = d6(game), d2 = d6(game), raw = d1 + d2;
     const quick = s.flags.quick;
-    let ctLine = RULES.critRoll - (quick ? 1 : 0);
+    const ctLine = Math.max(2, RULES.critRoll - (quick ? 1 : 0) - stat(game, att, 'ct', tgt));
     let total = raw;
     const mods = [];
     if (s.flags.hit) { s.flags.hit = false; total += 3; mods.push('ヒット+3'); }
     if (quick) { total += 1; mods.push('クイック+1'); }
-    const need = tgt.card.agi;
-    const crit = raw >= ctLine;
+    const hm = stat(game, att, 'hit', tgt);
+    if (hm) { total += hm; mods.push(`命中${hm > 0 ? '+' : ''}${hm}`); }
+    const need = stat(game, tgt, 'agi', att);
     const hit = total >= need;
-    ln('dice', `命中判定 2D6：${d1}+${d2}${mods.length ? '（' + mods.join('、') + '）' : ''} = <b>${total}</b>　（相手のAGI ${need} 以上で命中）`);
+    const crit = hit && raw >= ctLine;
+    res.roll = total;
+    ln('dice', `命中判定 2D6：${d1}+${d2}${mods.length ? '（' + mods.join('、') + '）' : ''} = <b>${total}</b>　（相手のAGI ${need} 以上で命中${ctLine < RULES.critRoll ? `／クリティカル${ctLine}以上` : ''}）`);
     if (!hit) {
       ln('miss', `${tgt.card.name}に <b>回避</b> された！`);
       st.fx.push({ t: 'miss', uid: tgt.uid });
-      return;
+      onMiss();
+      return res;
     }
+    res.hit = true; res.crit = crit;
     ln('hit', `<b>命中！</b>${crit ? '　<b class="crit">クリティカル！</b>（DEF無効）' : ''}`);
 
-    let atk = att.card.atk;
+    let atk = stat(game, att, 'atk', tgt);
     const parts = [`ATK${atk}`];
-    if (s.flags.brk) { s.flags.brk = false; atk += 2; parts[0] = `ATK${att.card.atk}+2（ブレイク）`; }
-    if (a.lv === 3) { atk += 2; parts[0] += '+2（こうげき3）'; }
-    let def = crit ? 0 : o.roundDef;
-    let dmg = atk - def;
+    if (fx.set) { atk = fx.set.atk === 'agi' ? stat(game, att, 'agi', tgt) : fx.set.atk; parts[0] = `ATK=${atk}`; }
+    if (fx.setIf && fx.setIf.hpIn.includes(tgt.hp)) { atk = fx.setIf.atk; parts[0] = `ATK=${atk}（相手の残りHP${tgt.hp}）`; }
+    if (crit && fx.critSet) { atk = fx.critSet.atk; parts[0] = `ATK=${atk}（クリティカル）`; }
+    if (s.flags.brk) { s.flags.brk = false; atk += 2; parts[0] += '+2（ブレイク）'; }
+    atk = Math.max(0, atk);
+    const tp = tgt.card.passive || {};
+    let def = 0;
+    if (!crit) {
+      def = stat(game, tgt, 'def', att) + o.roundDef;
+      if (tp.defIfRollLE != null && total <= tp.defIfRollLE) def += 1;
+    }
+    const redBase = stat(game, tgt, 'red', att) + o.rAllRed;
     const calc = [`${parts[0]} − DEF${def}`];
+    let dmg = atk - def - redBase;
+    if (redBase) calc.push(`− ${redBase}（ダメージ軽減）`);
     if (o.flags.parry) { o.flags.parry = false; dmg -= 2; calc.push('− 2（パリィ）'); }
+    if (tp.shield && dmg >= 2 && o.AP > tp.shield.ap && tgt.shieldUsed < tp.shield.perTurn) {
+      tgt.shieldUsed++; o.AP = clampAP(o.AP - tp.shield.ap); dmg -= tp.shield.red;
+      calc.push(`− ${tp.shield.red}（${tgt.card.name}の特性・AP-${tp.shield.ap}）`);
+    }
     if (dmg < 0) dmg = 0;
     ln('dmg', `ダメージ：${calc.join(' ')} = <b class="${dmg > 0 ? 'dmg-n' : 'dmg-0'}">${dmg}</b>`);
 
     tgt.hp -= dmg;
     st.fx.push({ t: 'dmg', uid: tgt.uid, amount: dmg, crit });
     if (tgt.hp <= 0) kill(game, o, tgt, st);
+    else if (dmg > 0) fire(game, tgt, 'damaged', {}, st);
+
+    if (alive(att)) {
+      for (const op of ops) if (op.at === 'hit' && (op.rollMin == null || total >= op.rollMin)) runOp(game, att, op, { tgt, roll: total }, st);
+      fire(game, att, 'hit', { tgt }, st);
+      if (crit) fire(game, att, 'crit', { tgt, noChain: opt && opt.noChain }, st);
+    }
+    return res;
   }
 
   function kill(game, side, unit, st) {
@@ -457,6 +735,8 @@
     side.AP = Math.min(RULES.maxAP, side.AP + 1);
     st.lines.push({ cls: 'kill', text: `<b>${unit.card.name}を たおした！</b>　${WHO[side.key]}のAPが+1（AP${side.AP}）` });
     st.fx.push({ t: 'die', uid: unit.uid });
+    fire(game, unit, 'death', {}, st);
+    for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) if (u !== unit) fire(game, u, 'anyDeath', { dead: unit }, st);
   }
 
   function checkWipeout(game, steps) {
@@ -478,6 +758,8 @@
       const s = game.sides[k];
       s.flags = freshFlags();
       s.roundDef = 0;
+      for (const u of s.units) { u.rm = {}; u.rmCarry = null; u.moved = false; u.indUsed = 0; u.shieldUsed = 0; }
+      s.rAllRed = 0;
       s.support = null; // 使わなかったしえんは控えに戻る（使ったものは used=true で消費済み）
       s.plan = new Array(RULES.rounds).fill(null);
     }
@@ -498,7 +780,7 @@
 
   // 勝敗スコア：生き残った場のユニットのコスト合計
   function scoreGame(game) {
-    const f = (s) => s.field.filter(alive).reduce((t, u) => t + u.card.cost, 0);
+    const f = (s) => s.field.filter(alive).reduce((t, u) => t + stat(game, u, 'cost'), 0);
     return { me: f(game.sides.me), enemy: f(game.sides.enemy) };
   }
 
@@ -506,6 +788,6 @@
     makeRng, shuffle, costOf, randomDeck, autoField, orderField,
     createGame, listOptions, setPlan, clearPlan, planComplete, planSpend, planView, setSupport,
     supportCandidates, bench, describeAction, startBattle, playRound, snapshot, scoreGame,
-    alive, aliveCount, other, WHO,
+    alive, aliveCount, other, WHO, stat, condOK, hasAttr,
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

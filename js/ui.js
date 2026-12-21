@@ -83,6 +83,10 @@
   }
 
   /* ================= カード詳細 ================= */
+  function passiveText(c) {
+    const p = c.passive;
+    return h('span', null, p.text || 'なし', p.todo ? h('span', { class: 'todo' }, `（一部未実装：${p.todo}）`) : null);
+  }
   function openZoom(cardId, unit) {
     const c = CARDS[cardId], sup = R5.SUPPORTS[c.support];
     const row = (a, b) => h('tr', null, h('td', null, a), h('td', null, b));
@@ -91,9 +95,12 @@
       h('table', null,
         row('コスト', c.cost), row('属性', c.attr),
         row('HP', unit ? `${unit.hp} / ${unit.maxHp}` : c.hp), row('ATK', c.atk), row('AGI', c.agi),
-        row('必要AP', `こうげき${c.ap[0]} ／ 技2: ${c.ap[1]} ／ 技3: ${c.ap[2]}`)),
-      h('div', { class: 'sup-desc' }, h('b', null, `${sup.icon} しえん：${c.support}`), h('br'), sup.text),
-      h('p', { class: 'hint' }, '特技や特性の文章はカード画像に載っています（まだゲームには反映されていません）。'));
+        row('特性', passiveText(c))),
+      h('div', { class: 'skill-list' }, c.skills.map((s, i) => h('div', { class: 'skill-row' },
+        h('b', null, `技${i + 1} ${s.name}`), h('small', null, ` AP${s.ap}／SP${s.sp}`),
+        h('div', null, s.text || (i === 0 ? '基本こうげき' : '（追加効果なし）')),
+        s.fx.todo ? h('div', { class: 'todo' }, '未実装：' + s.fx.todo) : null))),
+      h('div', { class: 'sup-desc' }, h('b', null, `${sup.icon} しえん：${c.support}`), h('br'), sup.text));
     const m = openModal(h('div', null,
       h('div', { class: 'zoom-modal' }, h('img', { src: full(c), alt: c.name }), info),
       h('div', { class: 'mfoot' }, h('button', { class: 'btn', onclick: () => m.close() }, 'とじる'))));
@@ -465,7 +472,7 @@
     if (planning) {
       const spend = R5.planSpend(me), left = me.SP - spend;
       const unset = me.plan.filter((a) => !a).length;
-      kids.push(h('p', { class: 'sp-note' }, `SP消費予定 `, h('b', null, spend), `（残り${left}）　こうげきは1ターン2回まで／こうげき2=SP1・こうげき3=SP2`),
+      kids.push(h('p', { class: 'sp-note' }, `SP消費予定 `, h('b', null, spend), `（残り${left}）　こうげきは1ターン2回まで`),
         h('div', { class: 'plan-ctl' },
           h('button', { class: 'btn', onclick: autoPlanMe, title: 'AIにこのターンの行動を考えてもらう' }, 'おまかせ'),
           h('button', { class: 'btn', onclick: () => { R5.clearPlan(g, 'me'); renderBattle(); }, disabled: me.plan.every((a) => !a) }, 'クリア'),
@@ -513,14 +520,16 @@
         const d = R5.describeAction(g, 'me', set[0], r);
         const row = h('div', { class: 'act-row' }, h('div', { class: 'route' }, d.detail));
         const u = view.order[from];
-        const sub = { 1: '通常', 2: '防御+2・SP1', 3: 'ATK+2・SP2' };
         for (let lv = 1; lv <= 3; lv++) {
+          const sk = u.card.skills[lv - 1];
           const o = set.find((x) => x.lv === lv);
-          if (o) row.append(h('button', { class: 'act-btn' + (o.key === cur ? ' sel' : ''), onclick: () => pick(o.key) }, h('b', null, `こうげき${lv}`), h('small', null, sub[lv])));
+          const eff = (sk.text || (lv === 1 ? '基本こうげき' : '効果なし')) + (sk.fx.todo ? '（※一部未実装）' : '');
+          if (o) row.append(h('button', { class: 'act-btn' + (o.key === cur ? ' sel' : ''), onclick: () => pick(o.key) },
+            h('b', null, sk.name), h('small', null, `SP${o.sp}・AP${sk.ap}`), h('small', null, eff)));
           else {
-            const need = lv === 1 ? (g.opts.strictAP ? u.card.ap[0] : 1) : u.card.ap[lv - 1];
+            const need = lv === 1 ? (g.opts.strictAP ? sk.ap : 1) : sk.ap;
             const why = me.AP < need ? `AP${need}が必要` : 'SP不足';
-            row.append(h('button', { class: 'act-btn', disabled: true }, h('b', null, `こうげき${lv}`), h('small', null, why)));
+            row.append(h('button', { class: 'act-btn', disabled: true }, h('b', null, sk.name), h('small', null, why), h('small', null, eff)));
           }
         }
         g1.append(row);
@@ -691,9 +700,7 @@
       <h3>行動</h3>
       <table>
         <tr><th>行動</th><th>内容</th></tr>
-        <tr><td>⚔ こうげき1</td><td>前列のユニットで相手の前列を攻撃。命中判定は2D6で相手のAGI以上なら命中。</td></tr>
-        <tr><td>⚔ こうげき2</td><td>こうげき＋このラウンドの自軍の防御+2（SP1・必要APあり）</td></tr>
-        <tr><td>⚔ こうげき3</td><td>ATK+2のこうげき（SP2・必要APあり）</td></tr>
+        <tr><td>⚔ 技1〜3</td><td>前列のユニットで相手の前列を攻撃。カードに書かれた3つの技から選びます。命中判定は2D6で相手のAGI以上なら命中。技ごとに必要AP（AP以上でないと使えない）とSP消費、追加効果（DEF+2、ATK+3、2回攻撃、攻撃後ダメージなど）があります。</td></tr>
         <tr><td>🛡 ガード×N</td><td>SPをN使い、このラウンドの被ダメージを-N</td></tr>
         <tr><td>↔ いどう</td><td>前列と後列のユニットを入れ替える</td></tr>
         <tr><td>✨ しえん</td><td>しえんユニットの効果を発動（1ターン1回、使うとカードは消費）</td></tr>
@@ -701,6 +708,15 @@
       <p>こうげきは<b>1ターン2回まで</b>。1ラウンド目はAGI6以上、2ラウンド目はAGI4以上のユニットしかこうげきできません。</p>
       <h3>ダメージ</h3>
       <p>ダメージ＝ATK − DEF（ガードなど）。2D6が12以上（クイック中は11以上）で<b>クリティカル</b>、DEFを無視します。ユニットが倒れると、倒れた側のAPが+1されます。</p>
+      <h3>技・特性の言葉</h3>
+      <ul>
+        <li><b>ATK／DEF／AGI／命中＋n</b>：その技を使ったラウンドの間だけユニットの値が変わります（DEFはダメージから引かれる値、命中は2D6に足されます）。</li>
+        <li><b>ダメージ-n</b>：受けるダメージを減らします（クリティカルでも有効）。<b>CT値+n</b>：クリティカルに必要な出目が n 下がります。<b>ATK=n</b>：ATKを直接その値にします。</li>
+        <li><b>攻撃後ダメージ</b>などの「n ダメージ」は<b>間接ダメージ</b>（DEF無効・回避不可）。「間接ダメージ無効」の技や特性で防げます。</li>
+        <li><b>AP上限±n</b>：自軍（または相手）のAPが増減します（1〜9）。<b>SPマーカー</b>：SPが1増えます。</li>
+        <li><b>特性</b>は常に働きます。ユニットが倒れたとき・移動したとき・攻撃を回避したときなど、条件を満たすと自動で発動します。</li>
+        <li>「みはり台」「そうび」「したい」などの仕組みが必要な効果は、まだ動きません（カード詳細に「未実装」と表示）。</li>
+      </ul>
       <h3>AP と SP</h3>
       <ul>
         <li><b>AP</b>：技に必要な数値（カードの赤丸）。AP以下の技が使えます。ターンごとに+1、ユニットが倒れても+1（最大9）。</li>

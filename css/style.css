@@ -342,3 +342,10 @@ button.pcell.mine.unset .ic { opacity: .5; }
 .saved-deck { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line2); flex-wrap: wrap; }
 .saved-deck .thumbs { width: 150px; flex: none; }
 .saved-deck b { flex: 1; min-width: 80px; }
+
+/* カード詳細：技・特性 */
+.skill-list { display: grid; gap: 6px; margin: 10px 0; }
+.skill-row { background: var(--panel2); border: 1px solid #4a4332; border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.4; }
+.skill-row small { color: var(--muted); }
+.todo { display: block; color: #d9a35a; font-size: 12px; }
+span.todo { display: inline; }

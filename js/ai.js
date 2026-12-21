@@ -40,13 +40,25 @@
     switch (opt.kind) {
       case 'atk': {
         const att = view.order[opt.from], tgt = o.field[opt.to];
-        const dmg = Math.max(0, att.card.atk + (opt.lv === 3 ? 2 : 0) - 0.7);
-        const p = hitProb(tgt.card.agi);
+        const sk = att.card.skills[opt.lv - 1], fx = sk.fx || {};
+        const m = fx.mods && R5.condOK(game, att, fx.cond, null) ? fx.mods : {};
+        const atkv = fx.set ? (fx.set.atk === 'agi' ? att.card.agi + (m.agi || 0) : fx.set.atk) : R5.stat(game, att, 'atk', tgt) + (m.atk || 0);
+        const hits = fx.hits || 1;
+        const dmg = Math.max(0, atkv - 0.7) * hits;
+        const p = hitProb(R5.stat(game, tgt, 'agi', att) - (m.hit || 0) - R5.stat(game, att, 'hit', tgt));
         let sc = dmg * p * 1.4 + 2.2;
-        if (tgt.hp <= dmg) sc += (2 + tgt.card.cost) * p;          // 撃破
+        if (tgt.hp <= dmg / hits) sc += (2 + tgt.card.cost) * p;    // 撃破
         sc += (1 - tgt.hp / tgt.maxHp) * 0.8;                       // 弱った敵を狙う
-        if (opt.lv === 2) sc += 0.7 - 0.5;                          // 防御+2
-        sc -= [0, 0, 0.9, 1.7][opt.lv] / Math.max(1, turnsLeft) * 1.3; // SP節約
+        for (const op of fx.ops || []) {                            // 追加効果
+          if (op.op === 'dmg') sc += (op.n === 'cost' ? att.card.cost : op.n) * 0.6 * (op.at === 'miss' ? 1 - p : 1);
+          else if (op.op === 'heal') sc += op.n * 0.4 * (op.who === 'all' ? 2 : 1);
+          else if (op.op === 'apFoe') sc += 0.4;
+        }
+        sc += Math.min(3, (m.def || 0) + (m.red || 0) + (m.allRed || 0)) * 0.25; // 防御系の補正
+        sc += (m.agi || 0) > 0 ? 0.1 : 0;
+        if (m.ap < 0) sc -= 0.5;
+        if (fx.todo) sc -= 0.3;                                      // 一部が未実装の技は少し控えめに
+        sc -= (opt.sp || 0) * 0.85 / Math.max(1, turnsLeft) * 1.3;  // SP節約
         return sc;
       }
       case 'sup': {
