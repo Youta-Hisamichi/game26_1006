@@ -2,7 +2,7 @@
  * level: 'easy' | 'normal' | 'hard'
  *   easy   … 行動の約半分がでたらめ
  *   normal … 期待ダメージ・撃破・回復などを点数化して選ぶ（少しだけ揺らぎ）
- *   hard   … さらにガードやいどうも状況で使い分ける
+ *   hard   … ガードを使わず（SPの無駄になるため）、いどうも状況で使い分ける
  */
 (function (root) {
   'use strict';
@@ -85,13 +85,25 @@
         return level === 'hard' ? sc : sc - 0.2;
       }
       case 'guard': {
+        // ガードはSPをむだにしやすい（対戦で検証済み）。つよいAIは使わない
+        if (level === 'hard') return -9;
         if (opt.n > 1) return -1;
         const budget = view.sp / Math.max(1, turnsLeft);
         const threat = o.field.slice(0, RULES.frontSize).some((u) => R5.alive(u) && u.card.atk >= 3);
-        return (budget >= 1 ? 0.5 : -0.4) + (threat ? 0.5 : 0) + (level === 'hard' ? 0.3 : 0);
+        return (budget >= 1 ? 0.5 : -0.4) + (threat ? 0.5 : 0);
       }
       default: return 0.05;
     }
+  }
+
+  function pickBest(game, sideKey, r, opts, view, level, rng, filter) {
+    let best = null, bs = -Infinity;
+    for (const o of opts) {
+      if (filter && !filter(o)) continue;
+      const sc = scoreOption(game, sideKey, r, o, view, level) + rng() * 0.35;
+      if (sc > bs) { bs = sc; best = o; }
+    }
+    return best ? { opt: best, sc: bs } : null;
   }
 
   function planTurn(game, sideKey, level, rng) {
@@ -107,12 +119,7 @@
         const pool = nonPass.length ? nonPass : opts;
         pick = pool[Math.floor(rng() * pool.length)];
       } else {
-        let best = null, bs = -Infinity;
-        for (const o of opts) {
-          const sc = scoreOption(game, sideKey, r, o, view, level) + rng() * 0.35;
-          if (sc > bs) { bs = sc; best = o; }
-        }
-        pick = best;
+        pick = pickBest(game, sideKey, r, opts, view, level, rng).opt;
       }
       R5.setPlan(game, sideKey, r, pick.key);
     }
