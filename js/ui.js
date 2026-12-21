@@ -38,7 +38,7 @@
 
   /* ================= 設定 ================= */
   const SKEY = 'r5.settings.v1';
-  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, level: 'normal' }, (() => {
+  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, peek: true, level: 'normal' }, (() => {
     try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; }
   })());
   function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* 保存できなくても遊べる */ } }
@@ -411,7 +411,7 @@
         supUnit ? h('img', { src: thumb(supUnit.card), alt: '' }) : h('img', { src: EMPTY, alt: '' }),
         h('span', { class: 'sn' }, 'しえん', h('br'), supUnit ? `${R5.SUPPORTS[supUnit.card.support].icon}${supUnit.card.support}${supUnit.used ? '（使用済）' : ''}` : `選ぶ（控え${cands}）`));
     } else {
-      const revealed = ui.enemySupShown && supUnit;
+      const revealed = (ui.enemySupShown || (settings.peek && ui.phase === 'plan')) && supUnit;
       supEl = h('span', { class: 'supbtn' },
         h('img', { src: supUnit ? (revealed ? thumb(supUnit.card) : backImg(supUnit.card)) : EMPTY, alt: '' }),
         h('span', { class: 'sn' }, 'しえん', h('br'), revealed ? `${R5.SUPPORTS[supUnit.card.support].icon}${supUnit.card.support}` : supUnit ? '？？？' : 'なし'));
@@ -464,7 +464,8 @@
         mine = h('div', { class: 'pcell mine' }, h('span', { class: 'ic' }, d ? d.icon : '·'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : '—', d && d.route ? h('small', null, d.route) : null));
         mine.style.cssText = 'background:#2a1f20;border-color:#6a3a38';
       }
-      const ed = ui.enemyDesc[r];
+      let ed = ui.enemyDesc[r];
+      if (!ed && planning && settings.peek && g.sides.enemy.plan[r]) ed = R5.describeAction(g, 'enemy', g.sides.enemy.plan[r], r); // のぞき見モード
       const theirs = h('div', { class: 'pcell theirs' + (ed ? '' : ' hidden') }, h('span', { class: 'ic' }, ed ? ed.icon : '？'),
         h('span', { class: 'tx' }, ed ? h('b', null, ed.short) : (planning ? '相手：ひみつ' : '相手：？'), ed && ed.route ? h('small', null, ed.route) : null));
       const req = RULES.roundAgiReq[r];
@@ -780,6 +781,7 @@
     const m = openModal(h('div', null, h('h2', null, 'せってい'),
       h('div', { class: 'setting-row' }, h('div', null, 'バトルの速さ', h('small', null, 'オート再生時の間隔')), seg('speed', [['slow', 'ゆっくり'], ['normal', 'ふつう'], ['fast', 'はやい']])),
       h('div', { class: 'setting-row' }, h('div', null, 'オート再生', h('small', null, 'OFFにすると「次へ」で1歩ずつ進みます')), sw('auto', renderPlanBoxOnly)),
+      h('div', { class: 'setting-row' }, h('div', null, '計画中に相手の行動プランを見る（練習用）', h('small', null, 'ONだと、行動プランを決めるとき相手の5ラウンド分の行動としえんユニットが見えます。本来は秘密の情報なので、対戦の駆け引きを楽しみたいときはOFF')), sw('peek', () => { if (ui.game && ui.phase) renderBattle(); })),
       h('div', { class: 'setting-row' }, h('div', null, 'カードのAPコストを厳密に適用', h('small', null, 'ONだと通常攻撃（技1）にもカードのAP（赤丸）が必要になります（原作ルール）。次のゲームから有効')), sw('strictAP')),
       h('div', { class: 'mfoot' }, h('button', { class: 'btn primary', onclick: () => m.close() }, 'とじる'))));
   }
