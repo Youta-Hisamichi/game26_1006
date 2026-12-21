@@ -444,7 +444,21 @@
         h('div', { class: 'mini' }, `⚔${c.atk} ⚡${c.agi}`));
     });
     const board = h('div', { class: 'board' }, slots.slice(0, 2), h('div', { class: 'gap' }), slots.slice(2));
-    return h('div', { class: 'sidebox ' + key, dataset: { side: key } }, head, board);
+    // みはり台：7つの席。埋まっている席＝みはりユニット（相手のは裏向き）。空き席＝使った／破棄された／うばわれた分
+    const benchList = R5.bench(side);
+    // 相手のしえんユニットは支援置き場に移るので、みはり台には「歯抜け」が見える（のぞき見ONのときだけ裏向きの席として表示）
+    const supU = isMe || (settings.peek && ui.phase === 'plan') ? side.support : null;
+    const seats = [];
+    for (let i = 0; i < RULES.watchMax; i++) {
+      const u = i < benchList.length ? benchList[i] : (i === benchList.length && supU ? supU : null);
+      const isSup = u && u === supU;
+      if (!u) { seats.push(h('span', { class: 'seat empty', title: '空き（使用済み・破棄・うばわれた）' })); continue; }
+      seats.push(h('span', { class: 'seat' + (isSup ? ' sup' : ''), title: isMe ? `${u.card.name}（しえん：${u.card.support}）${isSup ? '＝このターンのしえん' : ''}` : (isSup ? '今ターンのしえんに使う予定' : 'みはり（裏向き）') },
+        h('img', { src: isMe ? thumb(u.card) : backImg(u.card), alt: '' })));
+    }
+    const watch = h('div', { class: 'watchrow' }, h('span', { class: 'wl' }, 'みはり台'), h('span', { class: 'seats' }, seats),
+      h('span', { class: 'wd', title: '使った・破棄されたユニットは両者共通の捨て札へ' }, `捨て札 ${g.discard.length}`));
+    return h('div', { class: 'sidebox ' + key, dataset: { side: key } }, head, board, watch);
   }
 
   /* ================= 計画ボックス（右側） ================= */
