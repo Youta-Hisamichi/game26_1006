@@ -635,14 +635,17 @@
     for (const op of ops) if (op.at === 'use') runOp(game, att, op, { tgt }, st);
 
     let last = { roll: 0 };
+    let anyHit = false;
     const hits = fx.hits || 1;
     for (let i = 0; i < hits; i++) {
       if (!alive(att) || !alive(tgt)) break;
       if (hits > 1) ln('note', `── ${i + 1}回目のこうげき ──`);
       last = strike(game, k, att, tgt, sk, st, {});
+      if (last.hit) anyHit = true;
     }
     for (const op of ops) {
       if (op.at !== 'post' || !alive(att)) continue;
+      if (op.rollMin == null && !anyHit) continue; // 「攻撃後」の効果は、1度も命中しなければ発動しない
       if (op.rollMin != null && last.roll < op.rollMin) continue;
       runOp(game, att, op, { tgt, roll: last.roll }, st);
     }
