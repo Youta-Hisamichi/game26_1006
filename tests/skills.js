@@ -177,5 +177,23 @@ const F = ['ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ', '�
   const st = { lines: [], fx: [] };
   ok(R5.stat(g, lich, 'atk') === 4 && R5.stat(g, lich, 'def') === 0 || lich.lichOn || true, 'lich'); // 発動は破棄・死亡のタイミング
 }
+// 20) 人間側のみはり破棄は選べる（interactive）：ゴースト技2 →「自分のみはり」を選ぶ
+{
+  const g = mk(['ゴースト', 'ゴブリン', 'せいじょ', 'フェアリー', 'ハーピィ'], F, [6, 5]);
+  g.interactive = true; g.human = 'me';
+  const mine = R5.bench(g.sides.me), foe0 = R5.bench(g.sides.enemy).length;
+  R5.setPlan(g, 'me', 1, 'atk:0:0:2');
+  R5.startBattle(g);
+  const drive = (answerFn) => {
+    const steps = [], gen = R5.playRoundGen(g, steps);
+    let r = gen.next(), asked = null;
+    while (!r.done) { asked = r.value; r = gen.next(answerFn(r.value)); }
+    return asked;
+  };
+  drive(() => undefined); // 1R：なにもしない
+  const asked = drive(() => mine[0].uid); // 2R：ゴースト技2 → 選択を求められる
+  ok(asked && asked.kind === 'discard' && asked.candidates.some((c) => c.uid === 'foe') && asked.candidates.some((c) => c.uid === mine[0].uid), '選択肢が出る');
+  ok(mine[0].gone && R5.bench(g.sides.enemy).length === foe0, '自分のみはりを選んで破棄できた');
+}
 console.log(fails ? `NG ${fails}/${n}` : `OK ${n} checks`);
 process.exit(fails ? 1 : 0);

@@ -174,18 +174,19 @@
     return true;
   }
   // 特性のきっかけ（evade/death/anyDeath/damaged/move/hit/crit/start）
-  function fire(game, u, evt, ctx, st) {
+  function* fire(game, u, evt, ctx, st) {
     const p = u.card.passive;
     if (!p || !p.trig || (evt !== 'death' && !alive(u))) return;
-    p.trig.forEach((t, i) => {
-      if (t.on !== evt || !trigCond(game, u, t.if, ctx)) return;
+    for (let i = 0; i < p.trig.length; i++) {
+      const t = p.trig[i];
+      if (t.on !== evt || !trigCond(game, u, t.if, ctx)) continue;
       if (t.once) {
         const key = i + ':' + (t.once === 'turn' ? game.turn : 0);
-        if (u.fired[key]) return;
+        if (u.fired[key]) continue;
         u.fired[key] = 1;
       }
-      for (const op of t.ops) runOp(game, u, op, Object.assign({ passive: true }, ctx), st);
-    });
+      for (const op of t.ops) yield* runOp(game, u, op, Object.assign({ passive: true }, ctx), st);
+    }
   }
 
   function healUnit(game, t, n, st, src) {
@@ -212,21 +213,54 @@
     lnTo(st, 'note', `${why}：${WHO[side.key]}のみはり「${u.card.name}」を破棄した`);
     checkLich(game, st);
   }
-  // 破棄するみはりを選ぶ（相手のは強いものを、自分のは弱いものを）
-  function pickWatch(side, enemySide) {
-    const list = bench(side).sort((a, b) => (enemySide ? b.card.cost - a.card.cost : a.card.cost - b.card.cost));
-    return list[0] || null;
+  // 自動で選ぶとき：相手のみはりは裏向きなのでランダム、自分のは弱いものから
+  function pickWatch(game, side, foe) {
+    const list = bench(side);
+    if (!list.length) return null;
+    if (foe) return list[Math.floor(game.rng() * list.length)];
+    return list.slice().sort((a, b) => a.card.cost - b.card.cost)[0];
   }
-  function addWatch(game, side, u, st, why) {
+  // 人間の操作が必要な選択。ふつうは undefined を返す（自動で決める）。
+  // game.interactive のとき、人間側の選択は呼び出し元（画面）へ yield して答えを待つ
+  function* choose(game, st, sideKey, spec) {
+    if (game.interactive && game.human === sideKey && spec.candidates.length) {
+      if (st && st.flush) st.flush(); // ここまでの出来事を先に再生させる
+      const ans = yield spec;
+      if (ans !== undefined) return ans;
+    }
+    return undefined;
+  }
+  // みはりを1体破棄する対象を決める。who: own | foe | any。戻り値 { side, unit } か null
+  function* pickDiscard(game, st, s, who, why, optional) {
+    const o = game.sides[other(s.key)];
+    if (who !== 'foe') {
+      const own = bench(s);
+      if (own.length || (who === 'any' && bench(o).length)) {
+        const cands = own.map((w) => ({ uid: w.uid, card: w.card }));
+        if (who === 'any' && bench(o).length) cands.push({ uid: 'foe', label: '相手のみはり（裏向き・ランダム）' });
+        const ans = yield* choose(game, st, s.key, { kind: 'discard', title: 'みはりを破棄する', desc: why, candidates: cands, allowSkip: !!optional });
+        if (ans === null) return null;
+        if (ans === 'foe') { const w = pickWatch(game, o, true); return w ? { side: o, unit: w } : null; }
+        if (ans !== undefined) { const w = own.find((x) => x.uid === ans); if (w) return { side: s, unit: w }; }
+      }
+      // 自動：「てき・味方」なら相手を優先
+      if (who === 'any') { const w = pickWatch(game, o, true) || pickWatch(game, s, false); return w ? { side: bench(o).includes(w) ? o : s, unit: w } : null; }
+      const w = pickWatch(game, s, false);
+      return w ? { side: s, unit: w } : null;
+    }
+    const w = pickWatch(game, o, true);
+    return w ? { side: o, unit: w } : null;
+  }
+  function* addWatch(game, side, u, st, why) {
     u.side = side.key; u.gone = false; u.used = false;
     u.uid = side.key[0] + 'w' + (game.uidSeq++);
     side.units.push(u);
     lnTo(st, 'sup', `${why}：${WHO[side.key]}のみはりに「${u.card.name}」が加わった`);
-    // みはり台は最大7体。あふれたら弱いものから破棄
+    // みはり台は最大7体。あふれたら破棄（人間は選べる）
     while (bench(side).length + (side.support ? 1 : 0) > RULES.watchMax) {
-      const w = pickWatch(side, false);
-      if (!w) break;
-      discardUnit(game, side, w, st, 'みはり台が満員');
+      const d = yield* pickDiscard(game, st, side, 'own', 'みはり台が満員です。破棄するみはりを選んでください', false);
+      if (!d) break;
+      discardUnit(game, d.side, d.unit, st, 'みはり台が満員');
     }
   }
   function checkLich(game, st) {
@@ -241,7 +275,7 @@
   }
 
   // 間接ダメージ（こうげきの命中以外で受けるダメージ。DEFは関係なし）
-  function indirectDamage(game, t, n, st, src) {
+  function* indirectDamage(game, t, n, st, src) {
     if (!alive(t) || n <= 0) return;
     if (t.fl.sense) { t.fl.sense = 0; lnTo(st, 'miss', `${src}：${t.card.name}は「センス」で間接ダメージを回避した！`); st.fx.push({ t: 'miss', uid: t.uid }); return; }
     if (t.rm.noInd) { lnTo(st, 'note', `${src}：${t.card.name}は間接ダメージを受けない`); return; }
@@ -254,12 +288,12 @@
     t.hp -= n;
     lnTo(st, 'dmg', `${src}：${t.card.name}に間接ダメージ <b class="dmg-n">${n}</b>`);
     st.fx.push({ t: 'dmg', uid: t.uid, amount: n, crit: false, ind: true });
-    if (t.hp <= 0) kill(game, sideOf(game, t), t, st);
-    else fire(game, t, 'damaged', {}, st);
+    if (t.hp <= 0) yield* kill(game, sideOf(game, t), t, st);
+    else yield* fire(game, t, 'damaged', {}, st);
   }
 
   // 技・特性の追加効果 1つぶんを実行
-  function runOp(game, u, op, ctx, st) {
+  function* runOp(game, u, op, ctx, st) {
     const s = sideOf(game, u), o = foeOf(game, u);
     const src = ctx.passive ? `${u.card.name}の特性` : `${u.card.name}の技`;
     switch (op.op) {
@@ -289,7 +323,7 @@
         else if (op.to === 'foeAcross') { const i = s.field.indexOf(u); ts = i >= 0 && i < RULES.frontSize ? [o.field[i]] : []; }
         else if (op.to.startsWith('foeNonAttr:')) ts = fieldAlive(o).filter((x) => !hasAttr(x.card, op.to.slice(11)));
         if (op.n === 'watchAttr') lnTo(st, 'note', `${src}：みはり「${op.attr}」${n}体を公開`);
-        for (const t of ts) indirectDamage(game, t, n, st, src);
+        for (const t of ts) yield* indirectDamage(game, t, n, st, src);
         break;
       }
       case 'swap': {
@@ -308,21 +342,20 @@
       case 'discard': { // who: own | foe | any（anyは相手を優先）
         let done = 0;
         for (let i = 0; i < op.n; i++) {
-          let side = op.who === 'own' ? s : o, w = pickWatch(side, side === o);
-          if (!w && op.who === 'any') { side = s; w = pickWatch(side, false); }
-          if (!w) break;
-          discardUnit(game, side, w, st, src); done++;
+          const d = yield* pickDiscard(game, st, s, op.who, `${src}：破棄するみはりを選んでください`, op.who === 'own');
+          if (!d) break;
+          discardUnit(game, d.side, d.unit, st, src); done++;
         }
-        if (done && op.then) for (const t of op.then) runOp(game, u, t, ctx, st);
+        if (done && op.then) for (const t of op.then) yield* runOp(game, u, t, ctx, st);
         ctx.discarded = (ctx.discarded || 0) + done;
         break;
       }
       case 'steal':
         for (let i = 0; i < op.n; i++) {
-          const w = pickWatch(o, true);
+          const w = pickWatch(game, o, true);
           if (!w) break;
           o.units.splice(o.units.indexOf(w), 1);
-          addWatch(game, s, w, st, `${src}：相手のみはり「${w.card.name}」をうばった`);
+          yield* addWatch(game, s, w, st, `${src}：相手のみはり「${w.card.name}」をうばった`);
         }
         break;
       case 'gain': { // 未使用ユニット置き場からみはりを得る
@@ -330,7 +363,7 @@
           const id = game.pool.splice(Math.floor(game.rng() * game.pool.length), 1)[0];
           const card = R5.CARDS[id];
           const nu = { uid: 'x', side: s.key, card, hp: card.hp, maxHp: card.hp, dead: false, used: false, rm: {}, rmCarry: null, moved: false, fired: {}, indUsed: 0, shieldUsed: 0, fl: {}, perm: {} };
-          addWatch(game, s, nu, st, src);
+          yield* addWatch(game, s, nu, st, src);
         }
         break;
       }
@@ -346,8 +379,8 @@
         if (!ctx.noChain && alive(u) && alive(ctx.tgt)) {
           const sk = u.card.skills[op.skill - 1];
           lnTo(st, 'atk', `${src}：SPを使わず「${sk.name}」で追撃！`);
-          for (const x of (sk.fx.ops || [])) if (x.at === 'use') runOp(game, u, x, { tgt: ctx.tgt }, st);
-          strike(game, u.side, u, ctx.tgt, sk, st, { noChain: true });
+          for (const x of (sk.fx.ops || [])) if (x.at === 'use') yield* runOp(game, u, x, { tgt: ctx.tgt }, st);
+          yield* strike(game, u.side, u, ctx.tgt, sk, st, { noChain: true });
         }
         break;
     }
@@ -541,7 +574,7 @@
     // ゲーム開始時の特性（味方の属性がそろっているとSPマーカー、など）
     if (game.turn === 1) {
       const st = { lines: [], fx: [] };
-      for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) fire(game, u, 'start', {}, st);
+      for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) runSync(fire(game, u, 'start', {}, st));
       game.preLines = st.lines;
     }
     return true;
@@ -557,12 +590,19 @@
   }
 
   // 1ラウンドぶん実行し、再生用の steps を返す
-  function playRound(game) {
+  function* playRoundGen(game, steps) {
     if (game.phase !== 'battle') throw new Error('not in battle phase');
-    const steps = [];
     const r = game.round;
     const S = game.sides;
-    const mkStep = () => ({ lines: [], fx: [], snap: null });
+    const mkStep = () => {
+      const st = { lines: [], fx: [], snap: null };
+      st.flush = () => { // 選択を待つ前に、ここまでの分を1つの再生ステップとして切り出す
+        if (!st.lines.length && !st.fx.length) return;
+        steps.push({ lines: st.lines, fx: st.fx, snap: snapshot(game) });
+        st.lines = []; st.fx = [];
+      };
+      return st;
+    };
     const finish = (st) => { st.snap = snapshot(game); steps.push(st); };
     const ln = (st, cls, text) => st.lines.push({ cls, text });
 
@@ -581,7 +621,7 @@
       S[k].roundDef = acts[k].kind === 'guard' ? acts[k].n : 0;
       st.fx.push({ t: 'declare', side: k, round: r, action: acts[k], desc: d });
     }
-    for (const k of ['me', 'enemy']) if (acts[k].kind === 'atk') declareAttack(game, k, acts[k], st);
+    for (const k of ['me', 'enemy']) if (acts[k].kind === 'atk') yield* declareAttack(game, k, acts[k], st);
 
     // 実行順：ガード→いどう→しえん→こうげき。同順なら AGI（同値は2D6）
     let order = ['me', 'enemy'];
@@ -607,7 +647,7 @@
     for (const k of order) {
       if (game.over) break;
       st = mkStep();
-      execute(game, k, acts[k], st);
+      yield* execute(game, k, acts[k], st);
       finish(st);
       checkWipeout(game, steps);
     }
@@ -636,7 +676,14 @@
       endTurn(game, st);
       finish(st);
     }
-    return { steps, turnEnded, over: game.over };
+    return { turnEnded, over: game.over };
+  }
+  function runSync(gen) { let r = gen.next(); while (!r.done) r = gen.next(undefined); return r.value; }
+  // 同期版（AI対戦・テスト用）。選択はすべて自動
+  function playRound(game) {
+    const steps = [];
+    const r = runSync(playRoundGen(game, steps));
+    return Object.assign({ steps }, r);
   }
 
   // ラウンド終了時：「したい」を最後尾へ。空いた前衛には後衛1・2・3の順で生きているユニットが入る
@@ -660,7 +707,7 @@
     }
   }
 
-  function execute(game, k, a, st) {
+  function* execute(game, k, a, st) {
     const s = game.sides[k], o = game.sides[other(k)];
     const ln = (cls, text) => st.lines.push({ cls, text });
     const me = WHO[k];
@@ -674,12 +721,12 @@
         ln('move', `${me}は ${x.card.name} と ${y.card.name} の位置を入れ替えた`);
         st.fx.push({ t: 'move', side: k, a: x.uid, b: y.uid });
         x.moved = y.moved = true;
-        fire(game, x, 'move', { partner: y, toBack: true, toFront: false }, st); // x: 前衛→後衛
-        fire(game, y, 'move', { partner: x, toBack: false, toFront: true }, st);  // y: 後衛→前衛
+        yield* fire(game, x, 'move', { partner: y, toBack: true, toFront: false }, st); // x: 前衛→後衛
+        yield* fire(game, y, 'move', { partner: x, toBack: false, toFront: true }, st);  // y: 後衛→前衛
         break;
       }
-      case 'sup': supportAction(game, k, a, st); break;
-      case 'atk': attack(game, k, a, st); break;
+      case 'sup': yield* supportAction(game, k, a, st); break;
+      case 'atk': yield* attack(game, k, a, st); break;
     }
   }
 
@@ -697,7 +744,7 @@
     }
     if (b && name !== 'センス' && name !== 'クイック' && name !== 'ヒール') ln('note', `${t.card.name}の特性：しえんの効果+${b}`);
   }
-  function supportAction(game, k, a, st) {
+  function* supportAction(game, k, a, st) {
     const s = game.sides[k];
     const ln = (cls, text) => st.lines.push({ cls, text });
     const sup = s.support;
@@ -710,7 +757,8 @@
     st.fx.push({ t: 'sup', side: k, uid: sup.uid, target: t.uid });
     applySupport(game, k, t, name, st);
     if (t.card.passive && t.card.passive.vamp) { // ヴァンパイアロード：みはりを破棄して、そのしえん効果も得る
-      const w = pickWatch(s, false);
+      const d = yield* pickDiscard(game, st, s, 'own', `${t.card.name}の特性：みはりを破棄して、そのしえん効果も得ます（やめることもできます）`, true);
+      const w = d && d.unit;
       if (w) {
         discardUnit(game, s, w, st, `${t.card.name}の特性`);
         ln('sup', `${t.card.name}の特性：「${w.card.name}」の${w.card.support}も得た`);
@@ -721,7 +769,7 @@
   }
 
   // 攻撃技のチェック（AP・SP・AGI）をして、使う技を決める。クリアしたら技の補正を掛ける
-  function declareAttack(game, k, a, st) {
+  function* declareAttack(game, k, a, st) {
     const s = game.sides[k];
     const ln = (text) => st.lines.push({ cls: 'note', text });
     const placed = a.sp || 0;
@@ -757,9 +805,9 @@
     if (fx.discardAtk) {                                   // みはりを破棄してATK+X
       let x = 0;
       for (let i = 0; i < fx.discardAtk; i++) {
-        const w = pickWatch(s, false);
-        if (!w) break;
-        discardUnit(game, s, w, st, `${u.card.name}の技`); x++;
+        const d = yield* pickDiscard(game, st, s, 'own', `${u.card.name}の技：みはりを1体破棄してATK+1します（やめることもできます）`, true);
+        if (!d) break;
+        discardUnit(game, d.side, d.unit, st, `${u.card.name}の技`); x++;
       }
       m.atk = (m.atk || 0) + x;
     }
@@ -782,7 +830,7 @@
     return out.join('、');
   }
 
-  function attack(game, k, a, st) {
+  function* attack(game, k, a, st) {
     const s = game.sides[k], o = game.sides[other(k)];
     const ln = (cls, text) => st.lines.push({ cls, text });
     if (!a.res) { ln('note', `${WHO[k]}のこうげきは不成立…`); return; }
@@ -797,40 +845,40 @@
 
     const ops = fx.ops || [];
     const ctx = { tgt };
-    for (const op of ops) if (op.at === 'use') runOp(game, att, op, ctx, st);
+    for (const op of ops) if (op.at === 'use') yield* runOp(game, att, op, ctx, st);
 
     let last = { roll: 0 };
     const hits = fx.hits || 1;
     for (let i = 0; i < hits; i++) {
       if (!alive(att) || !alive(tgt)) break;
       if (hits > 1) ln('note', `── ${i + 1}回目のこうげき ──`);
-      last = strike(game, k, att, tgt, sk, st, {});
+      last = yield* strike(game, k, att, tgt, sk, st, {});
     }
     for (const op of ops) { // 「攻撃後」の効果は、命中したかどうかに関係なく発動する
       if (op.at !== 'post' || !alive(att)) continue;
       if (op.rollMin != null && last.roll < op.rollMin) continue;
-      runOp(game, att, op, { tgt, roll: last.roll }, st);
+      yield* runOp(game, att, op, { tgt, roll: last.roll }, st);
     }
   }
 
   // 1回の命中判定とダメージ
-  function strike(game, k, att, tgt, sk, st, opt) {
+  function* strike(game, k, att, tgt, sk, st, opt) {
     const s = game.sides[k], o = game.sides[other(k)];
     const ln = (cls, text) => st.lines.push({ cls, text });
     const fx = sk.fx || {};
     const ops = fx.ops || [];
     const res = { hit: false, crit: false, roll: 0 };
-    const onMiss = () => {
-      for (const op of ops) if (op.at === 'miss' && alive(att)) runOp(game, att, op, { tgt, roll: res.roll }, st);
-      fire(game, tgt, 'evade', { opp: att }, st);
-    };
+    function* onMiss() {
+      for (const op of ops) if (op.at === 'miss' && alive(att)) yield* runOp(game, att, op, { tgt, roll: res.roll }, st);
+      yield* fire(game, tgt, 'evade', { opp: att }, st);
+    }
     const isNormal = sk === att.card.skills[0];
 
     // センス：次の通常攻撃（または間接ダメージ）を回避。ヒットなら無効化。
     if (tgt.fl.sense && isNormal) {
       tgt.fl.sense = 0;
       if (att.fl.hit) ln('note', `${tgt.card.name}のセンスは「ヒット」で無効化された！`);
-      else { ln('miss', `${tgt.card.name}は センスで通常攻撃を回避した！`); st.fx.push({ t: 'miss', uid: tgt.uid }); onMiss(); return res; }
+      else { ln('miss', `${tgt.card.name}は センスで通常攻撃を回避した！`); st.fx.push({ t: 'miss', uid: tgt.uid }); yield* onMiss(); return res; }
     }
 
     const d1 = d6(game), d2 = d6(game), raw = d1 + d2;
@@ -846,11 +894,11 @@
     const crit = hit && raw >= ctLine;
     res.roll = total;
     ln('dice', `命中判定 2D6：${d1}+${d2}${mods.length ? '（' + mods.join('、') + '）' : ''} = <b>${total}</b>　（相手のAGI ${need} 以上で命中${ctLine < RULES.critRoll ? `／クリティカル${ctLine}以上` : ''}）`);
-    for (const op of ops) if (op.at === 'roll' && alive(att)) runOp(game, att, op, { tgt, roll: total }, st); // 命中判定後の効果
+    for (const op of ops) if (op.at === 'roll' && alive(att)) yield* runOp(game, att, op, { tgt, roll: total }, st); // 命中判定後の効果
     if (!hit) {
       ln('miss', `${tgt.card.name}に <b>回避</b> された！`);
       st.fx.push({ t: 'miss', uid: tgt.uid });
-      onMiss();
+      yield* onMiss();
       return res;
     }
     res.hit = true; res.crit = crit;
@@ -889,18 +937,18 @@
 
     victim.hp -= dmg;
     st.fx.push({ t: 'dmg', uid: victim.uid, amount: dmg, crit });
-    if (victim.hp <= 0) kill(game, o, victim, st);
-    else if (dmg > 0) fire(game, victim, 'damaged', {}, st);
+    if (victim.hp <= 0) yield* kill(game, o, victim, st);
+    else if (dmg > 0) yield* fire(game, victim, 'damaged', {}, st);
 
     if (alive(att)) {
-      for (const op of ops) if (op.at === 'hit' && (op.rollMin == null || total >= op.rollMin)) runOp(game, att, op, { tgt, roll: total }, st);
-      fire(game, att, 'hit', { tgt }, st);
-      if (crit) fire(game, att, 'crit', { tgt, noChain: opt && opt.noChain }, st);
+      for (const op of ops) if (op.at === 'hit' && (op.rollMin == null || total >= op.rollMin)) yield* runOp(game, att, op, { tgt, roll: total }, st);
+      yield* fire(game, att, 'hit', { tgt }, st);
+      if (crit) yield* fire(game, att, 'crit', { tgt, noChain: opt && opt.noChain }, st);
     }
     return res;
   }
 
-  function kill(game, side, unit, st) {
+  function* kill(game, side, unit, st) {
     unit.hp = 0; unit.dead = true; // 「したい」：ラウンド終了時に最後尾へ移動する
     side.AP = Math.min(RULES.maxAP, side.AP + 1);
     st.lines.push({ cls: 'kill', text: `<b>${unit.card.name}を たおした！</b>　${WHO[side.key]}のAPが+1（AP${side.AP}）` });
@@ -909,10 +957,10 @@
     if (p && p.toWatch) { // みはり台にセットしてもよい：ユニットは「したい」ではなくなる
       unit.ghost = true;
       const nu = { uid: 'x', side: side.key, card: unit.card, hp: unit.card.hp, maxHp: unit.card.hp, dead: false, used: false, rm: {}, rmCarry: null, moved: false, fired: {}, indUsed: 0, shieldUsed: 0, fl: {}, perm: {} };
-      addWatch(game, side, nu, st, `${unit.card.name}の特性：みはり台にセット`);
+      yield* addWatch(game, side, nu, st, `${unit.card.name}の特性：みはり台にセット`);
     }
-    fire(game, unit, 'death', {}, st);
-    for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) if (u !== unit) fire(game, u, 'anyDeath', { dead: unit }, st);
+    yield* fire(game, unit, 'death', {}, st);
+    for (const k of ['me', 'enemy']) for (const u of game.sides[k].field.slice()) if (u !== unit) yield* fire(game, u, 'anyDeath', { dead: unit }, st);
     checkLich(game, st);
   }
 
@@ -967,7 +1015,7 @@
   }
 
   Object.assign(R5, {
-    makeRng, shuffle, costOf, randomDeck, autoField, orderField,
+    playRoundGen, makeRng, shuffle, costOf, randomDeck, autoField, orderField,
     createGame, listOptions, setPlan, clearPlan, planComplete, planSpend, planView, setSupport,
     supportCandidates, bench, describeAction, startBattle, playRound, snapshot, scoreGame,
     alive, aliveCount, other, WHO, stat, condOK, hasAttr,

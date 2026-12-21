@@ -322,6 +322,7 @@
     ui.enemyTitle = en.title;
     ui.game = R5.createGame({ me: { deck: ui.form.deck, field: ui.form.field }, enemy: { deck: en.deck, field: en.field },
       options: { strictAP: settings.strictAP } });
+    ui.game.interactive = true; ui.game.human = 'me'; // みはりの破棄などはプレイヤーが選ぶ
     ui.runId++; ui.snap = null; ui.phase = 'plan'; ui.curRound = -1; ui.running = false;
     ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false;
     buildBattle();
@@ -594,6 +595,24 @@
         h('button', { class: 'btn', onclick: () => m.close() }, 'とじる'))), { sheet: true });
   }
 
+  /* ================= プレイヤーの選択（みはりの破棄など） ================= */
+  function askChoice(spec) {
+    return new Promise((resolve) => {
+      let m, done = false;
+      const answer = (v) => { if (done) return; done = true; m.close(); resolve(v); };
+      const items = spec.candidates.map((c) => h('button', { class: 'sup-item', onclick: () => answer(c.uid) },
+        c.card ? h('img', { src: thumb(c.card), alt: '' }) : h('img', { src: EMPTY, alt: '' }),
+        c.card
+          ? h('div', null, h('div', { class: 'nm' }, c.card.name), h('div', { class: 'ab' }, `コスト${c.card.cost}／しえん：${c.card.support}`))
+          : h('div', null, h('div', { class: 'nm' }, c.label))));
+      m = openModal(h('div', null, h('h2', null, spec.title),
+        h('p', { class: 'hint' }, spec.desc),
+        h('div', { class: 'sup-grid' }, items),
+        spec.allowSkip ? h('div', { class: 'mfoot' }, h('button', { class: 'btn', onclick: () => answer(null) }, 'やめる')) : null),
+        { sheet: true, persistent: true });
+    });
+  }
+
   /* ================= ターン実行・再生 ================= */
   function onStartTurn() {
     const g = ui.game, me = g.sides.me;
@@ -624,8 +643,16 @@
     try {
       for (let r = 0; r < RULES.rounds && !g.over; r++) {
         ui.curRound = r;
-        const res = R5.playRound(g);
-        await playSteps(res.steps, myRun);
+        const steps = [];
+        const gen = R5.playRoundGen(g, steps);
+        let it = gen.next();
+        while (!it.done) { // 途中でプレイヤーの選択（みはりの破棄など）が必要になったら、ここまでを再生してから聞く
+          await playSteps(steps.splice(0), myRun);
+          if (ui.runId !== myRun) return;
+          it = gen.next(await askChoice(it.value));
+        }
+        const res = it.value;
+        await playSteps(steps.splice(0), myRun);
         if (ui.runId !== myRun) return;
         if (res.over || res.turnEnded) break;
       }
@@ -726,7 +753,7 @@
       </ul>
       <h3>みはり台と技の使い方</h3>
       <ul>
-        <li>12枚のうち場に出さない7枚は<b>みはり</b>です。しえんに使う／技で破棄・うばわれる／スケルトンのように死亡時にセットされる、などで増減します。みはり台は最大7体。</li>
+        <li>12枚のうち場に出さない7枚は<b>みはり</b>です。自分のみはりを破棄する効果では、そのときに選べます（相手のみはりは裏向きなのでランダム）。しえんに使う／技で破棄・うばわれる／スケルトンのように死亡時にセットされる、などで増減します。みはり台は最大7体。</li>
         <li>こうげきに置いたSPで使える技のうち、<b>SPがいちばん高い技</b>が使われます。APが足りないと通常攻撃になり、通常攻撃もできないとこうげきは失敗（SPは戻ります）。</li>
         <li>たおれたユニット（したい）はそのラウンドの終わりに最後尾へ移動し、後衛が前衛に上がります。</li>
         <li>5ターン終了時にコスト合計が同点なら、2D6で高い方が勝ちです。</li>
