@@ -9,7 +9,7 @@
   const R5 = root.R5;
   const RULES = R5.RULES;
   const strong = (lv) => lv === 'hard' || lv === 'best' || lv === 'read';
-  let FOE = null;   // 「よみおまかせ」用：相手の各ラウンドの行動の種類（atk/move/guard/sup/pass）だけ。対象や技名は知らない
+  let FOE = null;   // 「よみおまかせ」用：相手プランの『見えている部分』だけ（アイコンと名前の最初の2文字）。対象は知らない
   const EPS = { easy: 0.5, normal: 0.12, hard: 0.02, best: 0, read: 0 };   // best = 「賢いおまかせ」（ミスもゆらぎもなし）
 
   // 2D6 が need 以上になる確率
@@ -46,7 +46,7 @@
         const m = fx.mods && R5.condOK(game, att, fx.cond, null) ? fx.mods : {};
         const atkv = fx.set ? (fx.set.atk === 'agi' ? att.card.agi + (m.agi || 0) : fx.set.atk) : R5.stat(game, att, 'atk', tgt) + (m.atk || 0);
         const hits = fx.hits || 1;
-        const fk = FOE ? FOE[r] : null;
+        const fk = FOE && FOE[r] ? FOE[r].kind : null;
         const dmg = Math.max(0, atkv - 0.7 - (fk === 'guard' ? 1 : 0)) * hits;   // 相手がガードなら通りにくい
         const p = hitProb(R5.stat(game, tgt, 'agi', att) - (m.hit || 0) - R5.stat(game, att, 'hit', tgt));
         let sc = dmg * p * 1.4 + 2.2;
@@ -60,6 +60,13 @@
         sc += Math.min(3, (m.def || 0) + (m.red || 0) + (m.allRed || 0)) * 0.25; // 防御系の補正
         sc += (m.agi || 0) > 0 ? 0.1 : 0;
         if (m.ap < 0) sc -= 0.5;
+        if (FOE && FOE[r]) {                                          // 見えている2文字から相手の技を絞り込む
+          const F = FOE[r];
+          if (F.kind === 'atk' && F.cands.length && F.cands.every((c) => c.u === F.cands[0].u) && o.field.indexOf(F.cands[0].u) === opt.to) {
+            sc += att.card.agi > F.cands[0].u.card.agi ? 0.9 : 0.3;   // 相手の攻撃役を先に倒せそう
+          }
+          if (opt.lv === 1 && FOE.some((x, q) => q <= r && x.sense)) sc -= 0.3;                      // 相手のしえんがセンス：通常攻撃は避けられやすい
+        }
         if (fk === 'pass') sc += 0.3;                                 // 相手が何もしない回は反撃されない
         if (fk === 'move') sc -= 0.25;                                // 相手が入れ替える回は狙いがずれるかも
         if (fx.todo) sc -= 0.3;                                      // 一部が未実装の技は少し控えめに
@@ -81,7 +88,7 @@
         if (atkUse && (later < 1 || view.atk >= RULES.maxAttacksPerTurn)) return -0.5;
         // 攻撃を受けやすい（ATKが高い）相手に、守りのしえんを。攻撃側にはATKの高いユニットへ
         let laterFoeAtk = 0;
-        if (FOE) for (let q = r + 1; q < RULES.rounds; q++) if (FOE[q] === 'atk') laterFoeAtk++;
+        if (FOE) for (let q = r + 1; q < RULES.rounds; q++) if (FOE[q].kind === 'atk') laterFoeAtk++;
         const defBonus = !atkUse && name !== 'ヒール' ? Math.min(1, laterFoeAtk * 0.4) : 0;
         return defBonus + base + (atkUse ? tu.card.atk * 0.15 : tu.card.cost * 0.2) - (opt.target ? 0.05 : 0);
       }
@@ -90,12 +97,12 @@
         const diff = b.hp - f.hp;
         // 前列が弱っていて後列に元気なユニットがいるなら入れ替える
         let sc = diff >= 2 ? 1.6 + diff * 0.3 : -0.6;
-        if (FOE && FOE[r] === 'atk' && diff >= 1) sc += 0.6;                 // 相手が攻撃してくる回は、弱った前列を下げる
+        if (FOE && FOE[r].kind === 'atk' && diff >= 1) sc += 0.3 + 0.15 * FOE[r].threat;                 // 相手が攻撃してくる回は、弱った前列を下げる
         return strong(level) ? sc : sc - 0.2;
       }
       case 'guard': {
         // ガードはSPをむだにしやすい（対戦で検証済み）。つよいAIは使わない
-        if (level === 'read' && FOE && FOE[r] === 'atk') return 0.6 - (opt.n - 1) * 0.9 - (opt.sp || opt.n || 0) * 0.3;
+        if (level === 'read' && FOE && FOE[r].kind === 'atk') return 0.1 + 0.18 * FOE[r].threat - (opt.n - 1) * 0.9 - (opt.sp || opt.n || 0) * 0.3;
         if (strong(level)) return -9;
         if (opt.n > 1) return -1;
         const budget = view.sp / Math.max(1, turnsLeft);
@@ -116,14 +123,31 @@
     return best ? { opt: best, sc: bs } : null;
   }
 
-  function foeKinds(game, sideKey) {
-    const f = game.sides[R5.other(sideKey)].plan || [];
-    return Array.from({ length: RULES.rounds }, (_, r) => (f[r] ? f[r].kind : 'pass'));
+  // 相手プランの見える部分（アイコン＋名前の最初の2文字）だけから、各ラウンドの状況を推定する
+  function foeInfo(game, sideKey) {
+    const fs = game.sides[R5.other(sideKey)], plan = fs.plan || [];
+    const supByIcon = {};
+    for (const k of Object.keys(R5.SUPPORTS)) supByIcon[R5.SUPPORTS[k].icon] = k;
+    return Array.from({ length: RULES.rounds }, (_, r) => {
+      if (!plan[r]) return { kind: 'pass', cands: [], threat: 0 };
+      const d = R5.describeAction(game, R5.other(sideKey), plan[r], r);   // 画面に出る情報
+      const p2 = d.short.slice(0, 2);
+      if (d.icon === '⚔') {
+        const cands = [];
+        for (const u of fs.field) if (R5.alive(u)) u.card.skills.forEach((sk, i) => { if (sk.name.startsWith(p2)) cands.push({ u, lv: i + 1, sk }); });
+        const threat = cands.length ? Math.max(...cands.map((c) => c.u.card.atk + (c.sk.fx && c.sk.fx.mods && c.sk.fx.mods.atk || 0))) : 3;
+        return { kind: 'atk', cands, threat };
+      }
+      if (d.icon === '↔') return { kind: 'move', cands: [], threat: 0 };
+      if (d.icon === '🛡') return { kind: 'guard', cands: [], threat: 0 };
+      if (supByIcon[d.icon]) return { kind: 'sup', sup: supByIcon[d.icon], sense: supByIcon[d.icon] === 'センス', cands: [], threat: 0 };
+      return { kind: 'pass', cands: [], threat: 0 };
+    });
   }
 
   function planTurn(game, sideKey, level, rng) {
     level = level || 'normal'; rng = rng || game.rng;
-    FOE = level === 'read' ? foeKinds(game, sideKey) : null;
+    FOE = level === 'read' ? foeInfo(game, sideKey) : null;
     const eps = EPS[level] != null ? EPS[level] : EPS.normal;
     R5.clearPlan(game, sideKey);
     for (let r = 0; r < RULES.rounds; r++) {
