@@ -485,7 +485,8 @@
       const theirs = h('div', { class: 'pcell theirs' + (ed ? '' : ' hidden') }, h('span', { class: 'who' }, '相手'), h('span', { class: 'ic' }, ed ? ed.icon : '？'),
         h('span', { class: 'tx' }, ed ? h('b', null, ed.short) : (planning ? 'ひみつ' : '？'), ed && ed.route ? h('small', null, ed.route) : null));
       // のぞき見のときは、みはりカード（裏向き）で右半分をかくす
-      if (peeked) {
+      // みはりカードは1行に1枚まで。みはり台のカードが足りない行はかくせず、まるごと見える
+      if (peeked && r < R5.AI.hideCount(g, 'enemy')) {
         const veil = h('span', { class: 'veil', 'aria-hidden': 'true' });
         veil.style.backgroundImage = `url(${backImg(g.sides.enemy.field[0].card)})`;
         theirs.append(veil);
@@ -497,7 +498,7 @@
       erows.push(h('li', { class: cls }, rno(), h('div', { class: 'cells' }, theirs)));
     }
     const ebox = $('#planBoxEnemy');
-    ebox.replaceChildren(h('h3', null, '相手の行動プラン', h('span', { class: 'grow' }), h('span', { class: 'hint' }, planning ? (settings.peek ? 'のぞき見：半分だけ見えます' : '計画中はひみつ') : '')),
+    ebox.replaceChildren(h('h3', null, '相手の行動プラン', h('span', { class: 'grow' }), h('span', { class: 'hint' }, planning ? (settings.peek ? `みはりカード${R5.AI.hideCount(g, 'enemy')}枚：${Math.min(RULES.rounds, R5.AI.hideCount(g, 'enemy'))}行までかくせる` : '計画中はひみつ') : '')),
       h('ol', { class: 'plan' }, erows));
     const box = $('#planBox');
     const kids = [h('h3', null, planning ? '自分の行動プラン' : '自分の行動'),

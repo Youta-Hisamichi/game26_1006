@@ -378,6 +378,6 @@ span.todo { display: inline; }
 /* 行をさらに縦長に。裏向きカードは小さめにして、行動名の最初の1〜2文字だけ見える位置からおおう */
 .pcell { min-height: 72px; padding: 10px 12px; }
 .prow { padding: 8px; }
-.pcell.theirs .veil { left: 7.6em; right: 0; width: auto; background-color: #0c0e13; background-repeat: repeat-x; background-position: left center; background-size: auto 86%; }
+.pcell.theirs .veil { left: 7.6em; right: 0; width: auto; background-color: #0c0e13; background-repeat: no-repeat; background-position: center; background-size: auto 86%; }
 .plan-ctl .btn.read { flex-basis: 100%; order: 1; border-color: #9db4ff; color: #cfdcff; }
 .plan-ctl .btn.read:disabled { opacity: .45; }

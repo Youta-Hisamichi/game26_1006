@@ -123,6 +123,9 @@
     return best ? { opt: best, sc: bs } : null;
   }
 
+  // side が行動プランをかくすのに使えるみはりカードの枚数（1行につき1枚）
+  function hideCount(game, sideKey) { return R5.bench(game.sides[sideKey]).length; }
+
   // 相手プランの見える部分（アイコン＋名前の最初の2文字）だけから、各ラウンドの状況を推定する
   function foeInfo(game, sideKey) {
     const fs = game.sides[R5.other(sideKey)], plan = fs.plan || [];
@@ -131,7 +134,7 @@
     return Array.from({ length: RULES.rounds }, (_, r) => {
       if (!plan[r]) return { kind: 'pass', cands: [], threat: 0 };
       const d = R5.describeAction(game, R5.other(sideKey), plan[r], r);   // 画面に出る情報
-      const p2 = d.short.slice(0, 2);
+      const p2 = r < hideCount(game, R5.other(sideKey)) ? d.short.slice(0, 2) : d.short;   // みはりカードが足りない行は全部見える
       if (d.icon === '⚔') {
         const cands = [];
         for (const u of fs.field) if (R5.alive(u)) u.card.skills.forEach((sk, i) => { if (sk.name.startsWith(p2)) cands.push({ u, lv: i + 1, sk }); });
@@ -166,5 +169,5 @@
     FOE = null;
   }
 
-  R5.AI = { planTurn, chooseSupport };
+  R5.AI = { planTurn, chooseSupport, hideCount };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
