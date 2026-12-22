@@ -392,3 +392,7 @@ span.todo { display: inline; }
 /* カードは行動名の先頭（.tx）から2文字ぶん右に置く：画面幅やフォントが変わっても3文字目が見えない */
 .pcell.theirs .tx { position: relative; flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .pcell.theirs .tx .veil { left: calc(2em - 1px); top: 50%; bottom: auto; height: 66px; transform: translateY(-50%); }
+
+/* ボタン配置：1段目＝おまかせ／賢いおまかせ／敵を読んでおまかせ、2段目＝クリア、3段目＝ターン開始 */
+.plan-ctl .btn.read { flex: 1 1 0; min-width: 0; order: 0; white-space: normal; line-height: 1.2; }
+.plan-ctl .btn.clear { flex-basis: 100%; order: 1; }
