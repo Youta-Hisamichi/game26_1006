@@ -512,7 +512,7 @@
         h('div', { class: 'plan-ctl' },
           h('button', { class: 'btn', onclick: () => autoPlanMe('normal'), title: 'AIにこのターンの行動を考えてもらう' }, 'おまかせ'),
           h('button', { class: 'btn', onclick: () => autoPlanMe('best'), title: 'ミス・ゆらぎなしで、AIが最も良いと判断した行動を選びます' }, '賢いおまかせ'),
-          h('button', { class: 'btn read', onclick: () => autoPlanMe('read'), disabled: !settings.peek, title: settings.peek ? '相手プランの見えている部分（アイコンと名前の最初の2文字）を読んで、それに合わせて選びます' : 'せってい「計画中に相手の行動プランを見る」をONにすると使えます' }, '敵を読んでおまかせ'),
+          h('button', { class: 'btn read', onclick: () => autoPlanMe('read'), disabled: !settings.peek, title: settings.peek ? '相手プランの見えている部分（アイコンと名前の最初の2文字）を読んで、それに合わせて選びます' : 'せってい「計画中に相手の行動プランを見る」をONにすると使えます' }, '敵を読んで', h('br'), 'おまかせ'),
           h('button', { class: 'btn clear', onclick: () => { R5.clearPlan(g, 'me'); renderBattle(); }, disabled: me.plan.every((a) => !a) }, 'クリア'),
           h('button', { class: 'btn primary', onclick: onStartTurn }, 'ターン開始 ▶')));
       if (unset) kids.push(h('p', { class: 'hint' }, `未設定が${unset}つ（「なにもしない」になります）`));
