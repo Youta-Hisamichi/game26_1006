@@ -374,3 +374,8 @@ span.todo { display: inline; }
 .pcell { min-height: 52px; padding: 8px 10px; }
 .pcell.theirs { position: relative; overflow: hidden; }
 .pcell.theirs .veil { position: absolute; top: 0; right: 0; bottom: 0; width: 50%; background-size: cover; background-position: center; border-left: 2px solid #9db4ff; image-rendering: pixelated; }
+
+/* 行をさらに縦長に。裏向きカードは小さめにして、行動名の最初の1〜2文字だけ見える位置からおおう */
+.pcell { min-height: 72px; padding: 10px 12px; }
+.prow { padding: 8px; }
+.pcell.theirs .veil { left: 7.6em; right: 0; width: auto; background-color: #0c0e13; background-repeat: repeat-x; background-position: left center; background-size: auto 86%; }
