@@ -381,3 +381,7 @@ span.todo { display: inline; }
 .pcell.theirs .veil { left: 7.6em; right: 0; width: auto; background-color: #0c0e13; background-repeat: no-repeat; background-position: center; background-size: auto 86%; }
 .plan-ctl .btn.read { flex-basis: 100%; order: 1; border-color: #9db4ff; color: #cfdcff; }
 .plan-ctl .btn.read:disabled { opacity: .45; }
+
+/* みはりカード：縦横比そのまま、行動プランの文字の上に1枚だけ載せる（最初の1〜2文字は見える位置から） */
+.pcell.theirs .veil { left: 7.6em; right: auto; top: 3px; bottom: auto; height: calc(100% - 6px); width: auto; aspect-ratio: 240 / 335;
+  background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; border: 1px solid #9db4ff; border-radius: 3px; box-shadow: 0 1px 4px #000a; }
