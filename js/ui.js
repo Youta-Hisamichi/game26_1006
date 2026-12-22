@@ -378,6 +378,7 @@
     if (!box) return;
     const battle = ui.phase === 'battle' && !g.over;
     $('#sideCol').classList.toggle('is-battle', battle);
+    const bt = document.querySelector('.battle'); if (bt) bt.classList.toggle('is-battle', battle);   // バトル中は盤面をコンパクトにして1画面に収める
     if (!battle) { box.replaceChildren(); return; }
     box.replaceChildren(h('div', { class: 'stage-ctl' },
       h('button', { class: 'btn primary', id: 'nextBtn', disabled: !ui.waiter, onclick: onNext }, '次へ ▶'),

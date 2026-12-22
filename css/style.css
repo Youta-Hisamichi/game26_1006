@@ -251,8 +251,8 @@ button.pcell.mine.unset .ic { opacity: .5; }
 
 .stage-ctl { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .stage-ctl .btn { flex: 1; min-width: 80px; }
-.log { height: 260px; overflow-y: auto; background: #0a0c11; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; line-height: 1.6; }
-@media (min-width: 960px) { .log { height: min(360px, 38vh); } }
+.log { height: 170px; overflow-y: auto; background: #0a0c11; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; line-height: 1.6; }
+@media (min-width: 960px) { .log { height: min(230px, 26vh); } }
 .log p { margin: 0 0 2px; }
 .log .head { color: var(--gold); font-family: var(--font); margin-top: 10px; border-top: 1px solid var(--line2); padding-top: 6px; }
 .log .note { color: var(--muted); }
@@ -405,3 +405,24 @@ span.todo { display: inline; }
 
 /* 相手の行動プランは、文字を選択・コピーできない（長押しメニューも出さない） */
 #planBoxEnemy, #planBoxEnemy * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* ---------- バトル中：ログのまわりをコンパクトにして、相手・ログ・自分を1画面に ---------- */
+.stage-ctl .btn { padding: 4px 8px; min-height: 34px; font-size: clamp(11px, 3.4vw, 14px); white-space: nowrap; line-height: 1.1; }
+.stage-ctl .btn small { font-size: .85em; }
+.battle.is-battle { gap: 6px; }
+.battle.is-battle .log { height: 140px; }
+@media (min-width: 960px) { .battle.is-battle .log { height: min(170px, 20vh); } }
+.battle.is-battle .sidebox { padding: 6px 8px 6px; }
+.battle.is-battle .sidehead { min-height: 26px; margin-bottom: 2px; }
+.battle.is-battle .slot.front { width: clamp(54px, 15vw, 86px); }
+.battle.is-battle .slot.back { width: clamp(40px, 11vw, 64px); }
+.battle.is-battle .slot .lbl { font-size: 10px; padding: 0 6px; }
+.battle.is-battle .slot.front .hptext, .battle.is-battle .hptext { font-size: 11px; }
+.battle.is-battle .mini { font-size: 10px; }
+.battle.is-battle .watchrow { margin-top: 4px; padding: 2px 6px; }
+.battle.is-battle .watchrow .seat { width: 20px; height: 28px; }
+.battle.is-battle #logBox { padding: 6px 8px; }
+.battle.is-battle #logBox h3 { margin-bottom: 2px; font-size: 14px; }
+.battle.is-battle .stage-ctl { margin-top: 4px; gap: 6px; }
+.battle.is-battle .hptext { white-space: nowrap; }
+.battle.is-battle .slot.back .hptext { font-size: 10px; }
