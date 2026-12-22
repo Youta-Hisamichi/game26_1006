@@ -362,3 +362,7 @@ span.todo { display: inline; }
 /* 行動プランのボタン: 「ターン開始」は1行まるごと使い、他の3つは横並び */
 .plan-ctl .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
 .plan-ctl .btn.primary { flex-basis: 100%; order: 2; }
+
+/* 行動プランの行頭ラベル（自分／相手） */
+.pcell .who { flex: none; width: 2.6em; font-size: 11px; font-weight: bold; text-align: center; padding: 2px 0; border-radius: 4px; background: #5a2a28; color: #ffd9d4; }
+.pcell.theirs .who { background: #28365e; color: #cfdcff; }

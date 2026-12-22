@@ -472,16 +472,16 @@
         const a = me.plan[r];
         const d = a ? R5.describeAction(g, 'me', a, r) : null;
         mine = h('button', { class: 'pcell mine' + (a ? '' : ' unset'), onclick: () => openActionSheet(r), 'aria-label': `${r + 1}ラウンド目の行動を選ぶ` },
-          h('span', { class: 'ic' }, d ? d.icon : '＋'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : 'えらぶ', d && d.route ? h('small', null, d.route) : null));
+          h('span', { class: 'who' }, '自分'), h('span', { class: 'ic' }, d ? d.icon : '＋'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : 'えらぶ', d && d.route ? h('small', null, d.route) : null));
       } else {
         const d = ui.mineDesc[r];
-        mine = h('div', { class: 'pcell mine' }, h('span', { class: 'ic' }, d ? d.icon : '·'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : '—', d && d.route ? h('small', null, d.route) : null));
+        mine = h('div', { class: 'pcell mine' }, h('span', { class: 'who' }, '自分'), h('span', { class: 'ic' }, d ? d.icon : '·'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : '—', d && d.route ? h('small', null, d.route) : null));
         mine.style.cssText = 'background:#2a1f20;border-color:#6a3a38';
       }
       let ed = ui.enemyDesc[r];
       if (!ed && planning && settings.peek && g.sides.enemy.plan[r]) ed = R5.describeAction(g, 'enemy', g.sides.enemy.plan[r], r); // のぞき見モード
-      const theirs = h('div', { class: 'pcell theirs' + (ed ? '' : ' hidden') }, h('span', { class: 'ic' }, ed ? ed.icon : '？'),
-        h('span', { class: 'tx' }, ed ? h('b', null, ed.short) : (planning ? '相手：ひみつ' : '相手：？'), ed && ed.route ? h('small', null, ed.route) : null));
+      const theirs = h('div', { class: 'pcell theirs' + (ed ? '' : ' hidden') }, h('span', { class: 'who' }, '相手'), h('span', { class: 'ic' }, ed ? ed.icon : '？'),
+        h('span', { class: 'tx' }, ed ? h('b', null, ed.short) : (planning ? 'ひみつ' : '？'), ed && ed.route ? h('small', null, ed.route) : null));
       const req = RULES.roundAgiReq[r];
       rows.push(h('li', { class: 'prow' + (ui.phase === 'battle' && r === ui.curRound ? ' now' : '') + (ui.phase === 'battle' && r < ui.curRound ? ' done' : '') },
         h('div', { class: 'rno' }, `${r + 1}R`, h('small', null, req ? `AGI${req}+` : '制限なし')),
