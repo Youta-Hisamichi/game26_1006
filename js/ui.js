@@ -703,6 +703,8 @@
     ui.phase = 'battle';
     const spBefore = snapNow();
     renderBattle();
+    // ターン開始：ログが画面の中心に来るようにスクロール
+    requestAnimationFrame(() => { const lb = $('#logBox'); if (lb) lb.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     try {
       for (let r = 0; r < RULES.rounds && !g.over; r++) {
         ui.curRound = r;
