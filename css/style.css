@@ -402,3 +402,6 @@ span.todo { display: inline; }
   box-shadow: 0 1px 4px #000a; cursor: grab; touch-action: none; image-rendering: pixelated; }
 .drag-veil:active { cursor: grabbing; }
 .log-grp + .log-grp { margin-top: 4px; }
+
+/* 相手の行動プランは、文字を選択・コピーできない（長押しメニューも出さない） */
+#planBoxEnemy, #planBoxEnemy * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

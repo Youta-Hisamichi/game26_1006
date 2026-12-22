@@ -502,6 +502,7 @@
       erows.push(h('li', { class: cls }, rno(), h('div', { class: 'cells' }, theirs)));
     }
     const ebox = $('#planBoxEnemy');
+    if (!ebox.dataset.nocopy) { ebox.dataset.nocopy = '1'; for (const ev of ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart']) ebox.addEventListener(ev, (e) => e.preventDefault()); }
     ebox.replaceChildren(h('h3', null, '相手の行動プラン', h('span', { class: 'grow' }), h('span', { class: 'hint' }, planning ? (settings.peek ? `みはりカード${R5.AI.hideCount(g, 'enemy')}枚：${Math.min(RULES.rounds, R5.AI.hideCount(g, 'enemy'))}行までかくせる` : '計画中はひみつ') : '')),
       h('ol', { class: 'plan' }, erows));
     const box = $('#planBox');
