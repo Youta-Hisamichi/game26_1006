@@ -145,7 +145,7 @@ img { display: block; max-width: 100%; }
 /* ---------- 戦闘画面 ---------- */
 .battle { padding: 10px 12px 30px; max-width: 1200px; margin: 0 auto; width: 100%;
   display: grid; gap: 10px;
-  grid-template-areas: "hdr" "enemy" "me" "side";
+  grid-template-areas: "hdr" "enemy" "log" "me" "side";
   grid-template-columns: minmax(0, 1fr);
 }
 .b-hdr { grid-area: hdr; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -155,13 +155,12 @@ img { display: block; max-width: 100%; }
 .turn-pips i { width: 22px; height: 8px; border-radius: 2px; background: #2c3141; }
 .turn-pips i.done { background: var(--gold2); }
 .turn-pips i.now { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
-#sideEnemy { grid-area: enemy; } #sideMe { grid-area: me; } .side-col { grid-area: side; }
+#sideEnemy { grid-area: enemy; } #sideMe { grid-area: me; } #logBox { grid-area: log; margin-bottom: 0; } .side-col { grid-area: side; }
 @media (min-width: 960px) {
-  .battle { grid-template-columns: minmax(0, 1fr) 400px; grid-template-areas: "hdr hdr" "enemy side" "me side"; align-items: start; }
-  .battle { grid-template-rows: auto auto 1fr; }
+  .battle { grid-template-columns: minmax(0, 1fr) 400px; grid-template-areas: "hdr hdr" "enemy side" "log side" "me side"; align-items: start; }
+  .battle { grid-template-rows: auto auto auto 1fr; }
 }
 .side-col { display: flex; flex-direction: column; }
-.side-col.is-battle .logbox { order: -1; }
 .side-col .card-box:last-child { margin-bottom: 0; }
 
 .sidebox { background: var(--panel); border: 1px solid var(--line2); border-radius: var(--radius); padding: 8px 10px 10px; }
