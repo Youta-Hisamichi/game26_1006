@@ -366,3 +366,11 @@ span.todo { display: inline; }
 /* 行動プランの行頭ラベル（自分／相手） */
 .pcell .who { flex: none; width: 2.6em; font-size: 11px; font-weight: bold; text-align: center; padding: 2px 0; border-radius: 4px; background: #5a2a28; color: #ffd9d4; }
 .pcell.theirs .who { background: #28365e; color: #cfdcff; }
+
+/* 相手の行動プランは別ボックス。みはりカード（裏向き）で右半分をかくす。行は少し縦長に */
+.enemy-plan { border-color: #2f3a5a; }
+.enemy-plan h3 { color: #9db4ff; }
+.prow { padding: 6px; }
+.pcell { min-height: 52px; padding: 8px 10px; }
+.pcell.theirs { position: relative; overflow: hidden; }
+.pcell.theirs .veil { position: absolute; top: 0; right: 0; bottom: 0; width: 50%; background-size: cover; background-position: center; border-left: 2px solid #9db4ff; image-rendering: pixelated; }

@@ -348,6 +348,7 @@
       h('div', { class: 'b-hdr', id: 'bHdr' }),
       h('div', { id: 'sideEnemy' }),
       h('div', { class: 'side-col', id: 'sideCol' },
+        h('div', { class: 'card-box enemy-plan', id: 'planBoxEnemy' }),
         h('div', { class: 'card-box', id: 'planBox' }),
         h('div', { class: 'card-box logbox' }, h('h3', null, 'ログ'), h('div', { id: 'stageCtl' }), ui.logEl)),
       h('div', { id: 'sideMe' }))));
@@ -465,7 +466,7 @@
   function renderPlanBox(snap) {
     const g = ui.game, me = g.sides.me;
     const planning = ui.phase === 'plan' && !g.over;
-    const rows = [];
+    const rows = [], erows = [];
     for (let r = 0; r < RULES.rounds; r++) {
       let mine;
       if (planning) {
@@ -479,16 +480,27 @@
         mine.style.cssText = 'background:#2a1f20;border-color:#6a3a38';
       }
       let ed = ui.enemyDesc[r];
-      if (!ed && planning && settings.peek && g.sides.enemy.plan[r]) ed = R5.describeAction(g, 'enemy', g.sides.enemy.plan[r], r); // のぞき見モード
+      const peeked = !ed && planning && settings.peek && g.sides.enemy.plan[r];
+      if (peeked) ed = R5.describeAction(g, 'enemy', g.sides.enemy.plan[r], r); // のぞき見モード
       const theirs = h('div', { class: 'pcell theirs' + (ed ? '' : ' hidden') }, h('span', { class: 'who' }, '相手'), h('span', { class: 'ic' }, ed ? ed.icon : '？'),
         h('span', { class: 'tx' }, ed ? h('b', null, ed.short) : (planning ? 'ひみつ' : '？'), ed && ed.route ? h('small', null, ed.route) : null));
+      // のぞき見のときは、みはりカード（裏向き）で右半分をかくす
+      if (peeked) {
+        const veil = h('span', { class: 'veil', 'aria-hidden': 'true' });
+        veil.style.backgroundImage = `url(${backImg(g.sides.enemy.field[0].card)})`;
+        theirs.append(veil);
+      }
       const req = RULES.roundAgiReq[r];
-      rows.push(h('li', { class: 'prow' + (ui.phase === 'battle' && r === ui.curRound ? ' now' : '') + (ui.phase === 'battle' && r < ui.curRound ? ' done' : '') },
-        h('div', { class: 'rno' }, `${r + 1}R`, h('small', null, req ? `AGI${req}+` : '制限なし')),
-        h('div', { class: 'cells' }, mine, theirs)));
+      const cls = 'prow' + (ui.phase === 'battle' && r === ui.curRound ? ' now' : '') + (ui.phase === 'battle' && r < ui.curRound ? ' done' : '');
+      const rno = () => h('div', { class: 'rno' }, `${r + 1}R`, h('small', null, req ? `AGI${req}+` : '制限なし'));
+      rows.push(h('li', { class: cls }, rno(), h('div', { class: 'cells' }, mine)));
+      erows.push(h('li', { class: cls }, rno(), h('div', { class: 'cells' }, theirs)));
     }
+    const ebox = $('#planBoxEnemy');
+    ebox.replaceChildren(h('h3', null, '相手の行動プラン', h('span', { class: 'grow' }), h('span', { class: 'hint' }, planning ? (settings.peek ? 'のぞき見：半分だけ見えます' : '計画中はひみつ') : '')),
+      h('ol', { class: 'plan' }, erows));
     const box = $('#planBox');
-    const kids = [h('h3', null, planning ? '行動プラン' : 'ラウンド'),
+    const kids = [h('h3', null, planning ? '自分の行動プラン' : '自分の行動'),
       planning ? h('p', { class: 'hint', style: 'margin:0 0 8px' }, '1R＝AGI6以上、2R＝AGI4以上の前列ユニットだけこうげきできます。') : null,
       h('ol', { class: 'plan' }, rows)];
 
