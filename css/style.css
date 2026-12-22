@@ -399,6 +399,6 @@ span.todo { display: inline; }
 
 /* 自分の行動プランをかくす、ドラッグできる半透明のみはりカード */
 .mine-wrap { position: relative; }
-.drag-veil { position: absolute; top: 3px; height: 66px; aspect-ratio: 240 / 335; background-size: 100% 100%; background-repeat: no-repeat; opacity: .62; border: 1px solid #ffb4a8; border-radius: 3px;
+.drag-veil { position: absolute; top: 3px; height: 66px; aspect-ratio: 240 / 335; background-size: 100% 100%; background-repeat: no-repeat; opacity: .35; border: 1px solid #ffb4a8; border-radius: 3px;
   box-shadow: 0 1px 4px #000a; cursor: grab; touch-action: none; image-rendering: pixelated; }
 .drag-veil:active { cursor: grabbing; }
