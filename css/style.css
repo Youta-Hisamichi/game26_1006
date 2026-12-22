@@ -426,3 +426,6 @@ span.todo { display: inline; }
 .battle.is-battle .stage-ctl { margin-top: 4px; gap: 6px; }
 .battle.is-battle .hptext { white-space: nowrap; }
 .battle.is-battle .slot.back .hptext { font-size: 10px; }
+
+/* バトル中は、みはり台と捨て札の行をかくす（計画中には出る） */
+.battle.is-battle .watchrow { display: none; }
