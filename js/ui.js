@@ -85,7 +85,7 @@
   /* ================= カード詳細 ================= */
   function passiveText(c) {
     const p = c.passive;
-    return h('span', null, p.text || 'なし', p.todo ? h('span', { class: 'todo' }, `（一部未実装：${p.todo}）`) : null);
+    return h('span', null, p.text || 'なし', p.na ? h('span', { class: 'todo' }, `（モック範囲外：${p.na}）`) : p.note ? h('span', { class: 'todo' }, `（${p.note}）`) : null);
   }
   function openZoom(cardId, unit) {
     const c = CARDS[cardId], sup = R5.SUPPORTS[c.support];
@@ -99,7 +99,7 @@
       h('div', { class: 'skill-list' }, c.skills.map((s, i) => h('div', { class: 'skill-row' },
         h('b', null, `技${i + 1} ${s.name}`), h('small', null, ` AP${s.ap}／SP${s.sp}`),
         h('div', null, s.text || (i === 0 ? '基本こうげき' : '（追加効果なし）')),
-        s.fx.todo ? h('div', { class: 'todo' }, '未実装：' + s.fx.todo) : null))),
+        s.fx.na ? h('div', { class: 'todo' }, 'モック範囲外：' + s.fx.na) : null))),
       h('div', { class: 'sup-desc' }, h('b', null, `${sup.icon} しえん：${c.support}`), h('br'), sup.text));
     const m = openModal(h('div', null,
       h('div', { class: 'zoom-modal' }, h('img', { src: full(c), alt: c.name }), info),
@@ -590,7 +590,7 @@
         for (let lv = 1; lv <= 3; lv++) {
           const sk = u.card.skills[lv - 1];
           const o = set.find((x) => x.lv === lv);
-          const eff = (sk.text || (lv === 1 ? '基本こうげき' : '効果なし')) + (sk.fx.todo ? '（※一部未実装）' : '');
+          const eff = (sk.text || (lv === 1 ? '基本こうげき' : '効果なし')) + (sk.fx.na ? '（※一部モック範囲外）' : '');
           if (o) row.append(h('button', { class: 'act-btn' + (o.key === cur ? ' sel' : ''), onclick: () => pick(o.key) },
             h('b', null, sk.name), h('small', null, `SP${o.sp}・AP${sk.ap}`), h('small', null, eff)));
           else {
@@ -808,7 +808,7 @@
         <li><b>攻撃後ダメージ</b>などの「n ダメージ」は<b>間接ダメージ</b>（DEF無効・回避不可）。「間接ダメージ無効」の技や特性で防げます。</li>
         <li><b>AP上限±n</b>：自軍（または相手）のAPが増減します（1〜9）。<b>SPマーカー</b>：SPが1増えます。</li>
         <li><b>特性</b>は常に働きます。ユニットが倒れたとき・移動したとき・攻撃を回避したときなど、条件を満たすと自動で発動します。</li>
-        <li>「みはり台」「そうび」「したい」などの仕組みが必要な効果は、まだ動きません（カード詳細に「未実装」と表示）。</li>
+        <li>「そうび」「かんてい」「デコイ」「ざいほう」「補給フェイズ」「反転効果」など、モックにない仕組みが必要な効果は、効果がありません（カード詳細に「モック範囲外」と表示）。</li>
       </ul>
       <h3>みはり台と技の使い方</h3>
       <ul>

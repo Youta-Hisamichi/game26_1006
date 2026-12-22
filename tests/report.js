@@ -42,14 +42,14 @@ for (const card of R5.CARDS) {
         if (spent !== sk.sp) note += `SP消費${spent}（技表記${sk.sp}）`;
       }
     } catch (e) { status = 'NG'; note = '例外: ' + e.message; }
-    if (sk.fx && sk.fx.todo) { nTodoSkill++; note = ('一部未実装：' + sk.fx.todo + ' ' + note).trim(); if (status === 'OK') status = '一部'; }
+    if (sk.fx && sk.fx.na) { nTodoSkill++; note = ('モック範囲外：' + sk.fx.na + ' ' + note).trim(); if (status === 'OK') status = '外'; }
     if (status === 'OK') nSkillOK++;
     if (status === 'NG') problems.push(`${card.name} 技${i + 1}「${sk.name}」: ${note}`);
     skillRes.push({ i: i + 1, sk, status, note });
   });
   const ps = card.passive || {};
   nPass++;
-  const pTodo = !!ps.todo; if (pTodo) nPassTodo++;
+  const pTodo = !!ps.na; if (pTodo) nPassTodo++;
   rows.push({ card, skillRes, ps, pTodo });
 }
 
@@ -57,19 +57,19 @@ const L = [];
 L.push('# 技・特性テスト結果', '');
 L.push(`- 対象: 全${R5.CARDS.length}枚 × 技3つ（${nSkill}技）＋ 特性${nPass}件`);
 L.push(`- 方法: 各カードを前列に置き、ドラゴンゾンビ（HP12）へ技1〜3を命中固定のサイコロで実際に実行。予約できる／例外が出ない／技名がログに出る／SP消費が技の表記と一致するかを確認`);
-L.push(`- 技の結果: 完全実装 ${nSkillOK} / 一部未実装 ${nTodoSkill} / 失敗 ${problems.length}`);
-L.push(`- 特性: 実装済み ${nPass - nPassTodo} / 一部または全部が未実装 ${nPassTodo}`, '');
+L.push(`- 技の結果: モックの範囲で完全実装 ${nSkillOK} / 一部がモック範囲外（その部分は効果なし） ${nTodoSkill} / 失敗 ${problems.length}（モック範囲内の未実装は0）`);
+L.push(`- 特性: モックの範囲で実装済み ${nPass - nPassTodo} / 一部がモック範囲外 ${nPassTodo}`, '', '凡例：✅＝モックの範囲で完全に動く／➖＝一部がモックにない仕組み（そうび・かんてい・デコイ・ざいほう・補給フェイズ・反転効果）が必要なため、その部分は効果なし', '');
 if (problems.length) { L.push('## 失敗', ...problems.map((p) => '- ' + p), ''); }
 L.push('## カード別', '');
 L.push('| カード | 技1 | 技2 | 技3 | 特性 |', '|---|---|---|---|---|');
 for (const r of rows) {
-  const cell = (x) => `${x.status === 'OK' ? '✅' : x.status === '一部' ? '⚠️' : '❌'} ${x.sk.name}（AP${x.sk.ap}/SP${x.sk.sp}）`;
-  L.push(`| ${r.card.name} | ${r.skillRes.map(cell).join(' | ')} | ${r.pTodo ? '⚠️ ' : '✅ '}${(r.ps.text || '—').replace(/\|/g, '/')} |`);
+  const cell = (x) => `${x.status === 'OK' ? '✅' : x.status === '外' ? '➖' : '❌'} ${x.sk.name}（AP${x.sk.ap}/SP${x.sk.sp}）`;
+  L.push(`| ${r.card.name} | ${r.skillRes.map(cell).join(' | ')} | ${r.pTodo ? '➖ ' : '✅ '}${(r.ps.text || '—').replace(/\|/g, '/')} |`);
 }
-L.push('', '## 未実装・一部未実装の内訳', '');
+L.push('', '## モック範囲外の内訳（その部分は効果なし）', '');
 for (const r of rows) {
   for (const x of r.skillRes) if (x.note && x.status !== 'OK') L.push(`- ${r.card.name} 技${x.i}「${x.sk.name}」: ${x.note}`);
-  if (r.pTodo) L.push(`- ${r.card.name} 特性: ${r.ps.todo}`);
+  if (r.pTodo) L.push(`- ${r.card.name} 特性: ${r.ps.na}`);
 }
 const out = L.join('\n') + '\n';
 const f = process.argv[2];

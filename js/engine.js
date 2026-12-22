@@ -839,7 +839,7 @@
     if (!alive(att)) { ln('note', `${WHO[k]}の${att.card.name}はたおされていて、こうげきできない…`); return; }
     const ms = fx.mods && condOK(game, att, fx.cond, null) ? modText(fx.mods) : '';
     ln('atk', `${WHO[k]}の 技「${sk.name}」！　${att.card.name} → ${tgt.card.name}${ms ? `（${ms}）` : ''}`);
-    if (fx.todo) ln('note', `※この技の一部は未実装です：${fx.todo}`);
+    if (fx.na) ln('note', `※この技の一部はモックの範囲外のため効果がありません：${fx.na}`);
     st.fx.push({ t: 'atk', from: att.uid, to: tgt.uid, side: k, skill: sk.name });
     if (!alive(tgt)) { ln('note', `${tgt.card.name}はすでにたおれている…（こうげきは空振り）`); return; }
 
