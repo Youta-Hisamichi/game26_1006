@@ -354,8 +354,11 @@
       h('div', { id: 'sideMe' }))));
   }
   function log(lines) {
-    for (const l of lines) ui.logEl.append(h('p', { class: l.cls, html: l.text }));
-    ui.logEl.scrollTop = ui.logEl.scrollHeight;
+    // 新しいまとまり（1手分）を一番上に積む。まとまりの中は上から下の順に読める
+    const grp = h('div', { class: 'log-grp' });
+    for (const l of lines) grp.append(h('p', { class: l.cls, html: l.text }));
+    ui.logEl.prepend(grp);
+    ui.logEl.scrollTop = 0;
   }
   const snapNow = () => ui.snap || R5.snapshot(ui.game);
   const unitByUid = (uid) => { for (const k of ['me', 'enemy']) { const u = ui.game.sides[k].units.find((x) => x.uid === uid); if (u) return u; } return null; };
