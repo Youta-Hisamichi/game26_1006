@@ -497,7 +497,8 @@
       const unset = me.plan.filter((a) => !a).length;
       kids.push(h('p', { class: 'sp-note' }, `SP消費予定 `, h('b', null, spend), `（残り${left}）　こうげきは1ターン2回まで`),
         h('div', { class: 'plan-ctl' },
-          h('button', { class: 'btn', onclick: autoPlanMe, title: 'AIにこのターンの行動を考えてもらう' }, 'おまかせ'),
+          h('button', { class: 'btn', onclick: () => autoPlanMe('normal'), title: 'AIにこのターンの行動を考えてもらう' }, 'おまかせ'),
+          h('button', { class: 'btn', onclick: () => autoPlanMe('best'), title: 'ミス・ゆらぎなしで、AIが最も良いと判断した行動を選びます' }, '賢いおまかせ'),
           h('button', { class: 'btn', onclick: () => { R5.clearPlan(g, 'me'); renderBattle(); }, disabled: me.plan.every((a) => !a) }, 'クリア'),
           h('button', { class: 'btn primary', onclick: onStartTurn }, 'ターン開始 ▶')));
       if (unset) kids.push(h('p', { class: 'hint' }, `未設定が${unset}つ（「なにもしない」になります）`));
@@ -505,10 +506,10 @@
     box.replaceChildren(...kids.filter(Boolean));
   }
 
-  function autoPlanMe() {
+  function autoPlanMe(level) {
     const g = ui.game;
-    R5.AI.planTurn(g, 'me', 'normal', Math.random);
-    renderBattle(); toast('おまかせで行動を決めました');
+    R5.AI.planTurn(g, 'me', level, Math.random);
+    renderBattle(); toast(level === 'best' ? '賢いおまかせで行動を決めました' : 'おまかせで行動を決めました');
   }
   function onNext() { if (ui.waiter) { const w = ui.waiter; ui.waiter = null; w(); } }
 

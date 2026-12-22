@@ -8,7 +8,7 @@
   'use strict';
   const R5 = root.R5;
   const RULES = R5.RULES;
-  const EPS = { easy: 0.5, normal: 0.12, hard: 0.02 };
+  const EPS = { easy: 0.5, normal: 0.12, hard: 0.02, best: 0 };   // best = 「賢いおまかせ」（ミスもゆらぎもなし）
 
   // 2D6 が need 以上になる確率
   function hitProb(need) {
@@ -27,7 +27,7 @@
     const pref = { 'ブレイク': 5, 'ヒット': 4.6, 'センス': 4, 'パリィ': 3.4, 'クイック': 3.2, 'ヒール': damaged ? 6 : 2 };
     let best = null, bs = -1;
     for (const u of cands) {
-      const sc = (pref[u.card.support] || 1) + rng() * 0.8;
+      const sc = (pref[u.card.support] || 1) + (level === 'best' ? 0 : rng() * 0.8);
       if (sc > bs) { bs = sc; best = u; }
     }
     return best.uid;
@@ -82,11 +82,11 @@
         const diff = b.hp - f.hp;
         // 前列が弱っていて後列に元気なユニットがいるなら入れ替える
         const sc = diff >= 2 ? 1.6 + diff * 0.3 : -0.6;
-        return level === 'hard' ? sc : sc - 0.2;
+        return level === 'hard' || level === 'best' ? sc : sc - 0.2;
       }
       case 'guard': {
         // ガードはSPをむだにしやすい（対戦で検証済み）。つよいAIは使わない
-        if (level === 'hard') return -9;
+        if (level === 'hard' || level === 'best') return -9;
         if (opt.n > 1) return -1;
         const budget = view.sp / Math.max(1, turnsLeft);
         const threat = o.field.slice(0, RULES.frontSize).some((u) => R5.alive(u) && u.card.atk >= 3);
@@ -100,7 +100,7 @@
     let best = null, bs = -Infinity;
     for (const o of opts) {
       if (filter && !filter(o)) continue;
-      const sc = scoreOption(game, sideKey, r, o, view, level) + rng() * 0.35;
+      const sc = scoreOption(game, sideKey, r, o, view, level) + (level === 'best' ? 0 : rng() * 0.35);
       if (sc > bs) { bs = sc; best = o; }
     }
     return best ? { opt: best, sc: bs } : null;

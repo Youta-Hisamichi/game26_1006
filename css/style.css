@@ -358,3 +358,7 @@ span.todo { display: inline; }
 .watchrow .seat.empty { border-style: dashed; opacity: .35; background: transparent; }
 .watchrow .seat.sup { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .watchrow .wd { margin-left: auto; }
+
+/* 行動プランのボタン: 「ターン開始」は1行まるごと使い、他の3つは横並び */
+.plan-ctl .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+.plan-ctl .btn.primary { flex-basis: 100%; order: 2; }
