@@ -47,7 +47,7 @@
   const ui = {
     setup: { me: 0, enemy: 0, level: settings.level },
     form: null, game: null, enemyTitle: '', enemyCfg: null,
-    snap: null, phase: 'plan', curRound: -1, mineDesc: [], enemyDesc: [], enemySupShown: false,
+    snap: null, phase: 'plan', curRound: -1, mineDesc: [], mineVeil: [], enemyDesc: [], enemySupShown: false,
     skip: false, waiter: null, running: false, logEl: null, runId: 0,
   };
   const app = () => $('#app');
@@ -324,7 +324,7 @@
       options: { strictAP: settings.strictAP } });
     ui.game.interactive = true; ui.game.human = 'me'; // みはりの破棄などはプレイヤーが選ぶ
     ui.runId++; ui.snap = null; ui.phase = 'plan'; ui.curRound = -1; ui.running = false;
-    ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false;
+    ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false; ui.mineVeil = [];
     buildBattle();
     log([{ cls: 'head', text: `ゲームスタート！　あなた 対 ${en.title}（${{ easy: 'やさしい', normal: 'ふつう', hard: 'つよい' }[ui.setup.level]}）` }]);
     beginPlanPhase();
@@ -332,7 +332,7 @@
 
   function beginPlanPhase() {
     const g = ui.game;
-    ui.phase = 'plan'; ui.curRound = -1; ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false; ui.snap = null;
+    ui.phase = 'plan'; ui.curRound = -1; ui.mineVeil = []; ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false; ui.snap = null;
     const lv = ui.setup.level;
     const sup = R5.AI.chooseSupport(g, 'enemy', lv, Math.random);
     if (sup) R5.setSupport(g, 'enemy', sup);
@@ -474,6 +474,7 @@
         const d = a ? R5.describeAction(g, 'me', a, r) : null;
         mine = h('button', { class: 'pcell mine' + (a ? '' : ' unset'), onclick: () => openActionSheet(r), 'aria-label': `${r + 1}ラウンド目の行動を選ぶ` },
           h('span', { class: 'ic' }, d ? d.icon : '＋'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : 'えらぶ', d && d.route ? h('small', null, d.route) : null));
+        if (r < R5.AI.hideCount(g, 'me')) mine = withDragVeil(mine, r, me);   // みはりカードをドラッグして自分のプランをかくせる
       } else {
         const d = ui.mineDesc[r];
         mine = h('div', { class: 'pcell mine' }, h('span', { class: 'ic' }, d ? d.icon : '·'), h('span', { class: 'tx' }, d ? h('b', null, d.short) : '—', d && d.route ? h('small', null, d.route) : null));
@@ -518,6 +519,34 @@
       if (unset) kids.push(h('p', { class: 'hint' }, `未設定が${unset}つ（「なにもしない」になります）`));
     }
     box.replaceChildren(...kids.filter(Boolean));
+  }
+
+  // 自分の行動プランの上に載せる半透明のみはりカード。左右にドラッグしてかくす／見せる（1行に1枚）
+  function withDragVeil(btn, r, me) {
+    const W = 47.3;   // カードの幅(px)：高さ66px × 240/335
+    const wrap = h('div', { class: 'mine-wrap' }, btn);
+    const card = h('span', { class: 'drag-veil', role: 'presentation', title: '左右にドラッグして行動をかくせます' });
+    card.style.backgroundImage = `url(${backImg(me.field[0].card)})`;
+    const place = (f) => { card.style.left = `calc((100% - ${W}px) * ${f})`; };
+    place(ui.mineVeil[r] == null ? 1 : ui.mineVeil[r]);
+    let drag = null;
+    card.addEventListener('pointerdown', (e) => {
+      const rc = wrap.getBoundingClientRect();
+      drag = { x0: e.clientX, moved: false, rc };
+      card.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    card.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (Math.abs(e.clientX - drag.x0) > 4) drag.moved = true;
+      if (!drag.moved) return;
+      const f = Math.min(1, Math.max(0, (e.clientX - drag.rc.left - W / 2) / (drag.rc.width - W)));
+      ui.mineVeil[r] = f; place(f);
+    });
+    const end = () => { const d = drag; drag = null; if (d && !d.moved) openActionSheet(r); };   // ドラッグせず触れたら行動えらび
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', () => { drag = null; });
+    wrap.append(card);
+    return wrap;
   }
 
   function autoPlanMe(level) {

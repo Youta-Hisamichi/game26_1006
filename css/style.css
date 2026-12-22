@@ -396,3 +396,9 @@ span.todo { display: inline; }
 /* ボタン配置：1段目＝おまかせ／賢いおまかせ／敵を読んでおまかせ、2段目＝クリア、3段目＝ターン開始 */
 .plan-ctl .btn.read { flex: 1 1 0; min-width: 0; order: 0; white-space: normal; line-height: 1.2; }
 .plan-ctl .btn.clear { flex-basis: 100%; order: 1; }
+
+/* 自分の行動プランをかくす、ドラッグできる半透明のみはりカード */
+.mine-wrap { position: relative; }
+.drag-veil { position: absolute; top: 3px; height: 66px; aspect-ratio: 240 / 335; background-size: 100% 100%; background-repeat: no-repeat; opacity: .62; border: 1px solid #ffb4a8; border-radius: 3px;
+  box-shadow: 0 1px 4px #000a; cursor: grab; touch-action: none; image-rendering: pixelated; }
+.drag-veil:active { cursor: grabbing; }
