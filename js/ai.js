@@ -8,7 +8,9 @@
   'use strict';
   const R5 = root.R5;
   const RULES = R5.RULES;
-  const EPS = { easy: 0.5, normal: 0.12, hard: 0.02, best: 0 };   // best = 「賢いおまかせ」（ミスもゆらぎもなし）
+  const strong = (lv) => lv === 'hard' || lv === 'best' || lv === 'read';
+  let FOE = null;   // 「よみおまかせ」用：相手の各ラウンドの行動の種類（atk/move/guard/sup/pass）だけ。対象や技名は知らない
+  const EPS = { easy: 0.5, normal: 0.12, hard: 0.02, best: 0, read: 0 };   // best = 「賢いおまかせ」（ミスもゆらぎもなし）
 
   // 2D6 が need 以上になる確率
   function hitProb(need) {
@@ -27,7 +29,7 @@
     const pref = { 'ブレイク': 5, 'ヒット': 4.6, 'センス': 4, 'パリィ': 3.4, 'クイック': 3.2, 'ヒール': damaged ? 6 : 2 };
     let best = null, bs = -1;
     for (const u of cands) {
-      const sc = (pref[u.card.support] || 1) + (level === 'best' ? 0 : rng() * 0.8);
+      const sc = (pref[u.card.support] || 1) + (level === 'best' || level === 'read' ? 0 : rng() * 0.8);
       if (sc > bs) { bs = sc; best = u; }
     }
     return best.uid;
@@ -44,7 +46,8 @@
         const m = fx.mods && R5.condOK(game, att, fx.cond, null) ? fx.mods : {};
         const atkv = fx.set ? (fx.set.atk === 'agi' ? att.card.agi + (m.agi || 0) : fx.set.atk) : R5.stat(game, att, 'atk', tgt) + (m.atk || 0);
         const hits = fx.hits || 1;
-        const dmg = Math.max(0, atkv - 0.7) * hits;
+        const fk = FOE ? FOE[r] : null;
+        const dmg = Math.max(0, atkv - 0.7 - (fk === 'guard' ? 1 : 0)) * hits;   // 相手がガードなら通りにくい
         const p = hitProb(R5.stat(game, tgt, 'agi', att) - (m.hit || 0) - R5.stat(game, att, 'hit', tgt));
         let sc = dmg * p * 1.4 + 2.2;
         if (tgt.hp <= dmg / hits) sc += (2 + tgt.card.cost) * p;    // 撃破
@@ -57,6 +60,8 @@
         sc += Math.min(3, (m.def || 0) + (m.red || 0) + (m.allRed || 0)) * 0.25; // 防御系の補正
         sc += (m.agi || 0) > 0 ? 0.1 : 0;
         if (m.ap < 0) sc -= 0.5;
+        if (fk === 'pass') sc += 0.3;                                 // 相手が何もしない回は反撃されない
+        if (fk === 'move') sc -= 0.25;                                // 相手が入れ替える回は狙いがずれるかも
         if (fx.todo) sc -= 0.3;                                      // 一部が未実装の技は少し控えめに
         sc -= (opt.sp || 0) * 0.85 / Math.max(1, turnsLeft) * 1.3;  // SP節約
         return sc;
@@ -75,18 +80,23 @@
         const atkUse = ['ブレイク', 'ヒット', 'クイック'].includes(name);
         if (atkUse && (later < 1 || view.atk >= RULES.maxAttacksPerTurn)) return -0.5;
         // 攻撃を受けやすい（ATKが高い）相手に、守りのしえんを。攻撃側にはATKの高いユニットへ
-        return base + (atkUse ? tu.card.atk * 0.15 : tu.card.cost * 0.2) - (opt.target ? 0.05 : 0);
+        let laterFoeAtk = 0;
+        if (FOE) for (let q = r + 1; q < RULES.rounds; q++) if (FOE[q] === 'atk') laterFoeAtk++;
+        const defBonus = !atkUse && name !== 'ヒール' ? Math.min(1, laterFoeAtk * 0.4) : 0;
+        return defBonus + base + (atkUse ? tu.card.atk * 0.15 : tu.card.cost * 0.2) - (opt.target ? 0.05 : 0);
       }
       case 'move': {
         const f = view.order[opt.a], b = view.order[opt.b];
         const diff = b.hp - f.hp;
         // 前列が弱っていて後列に元気なユニットがいるなら入れ替える
-        const sc = diff >= 2 ? 1.6 + diff * 0.3 : -0.6;
-        return level === 'hard' || level === 'best' ? sc : sc - 0.2;
+        let sc = diff >= 2 ? 1.6 + diff * 0.3 : -0.6;
+        if (FOE && FOE[r] === 'atk' && diff >= 1) sc += 0.6;                 // 相手が攻撃してくる回は、弱った前列を下げる
+        return strong(level) ? sc : sc - 0.2;
       }
       case 'guard': {
         // ガードはSPをむだにしやすい（対戦で検証済み）。つよいAIは使わない
-        if (level === 'hard' || level === 'best') return -9;
+        if (level === 'read' && FOE && FOE[r] === 'atk') return 0.6 - (opt.n - 1) * 0.9 - (opt.sp || opt.n || 0) * 0.3;
+        if (strong(level)) return -9;
         if (opt.n > 1) return -1;
         const budget = view.sp / Math.max(1, turnsLeft);
         const threat = o.field.slice(0, RULES.frontSize).some((u) => R5.alive(u) && u.card.atk >= 3);
@@ -100,14 +110,20 @@
     let best = null, bs = -Infinity;
     for (const o of opts) {
       if (filter && !filter(o)) continue;
-      const sc = scoreOption(game, sideKey, r, o, view, level) + (level === 'best' ? 0 : rng() * 0.35);
+      const sc = scoreOption(game, sideKey, r, o, view, level) + (level === 'best' || level === 'read' ? 0 : rng() * 0.35);
       if (sc > bs) { bs = sc; best = o; }
     }
     return best ? { opt: best, sc: bs } : null;
   }
 
+  function foeKinds(game, sideKey) {
+    const f = game.sides[R5.other(sideKey)].plan || [];
+    return Array.from({ length: RULES.rounds }, (_, r) => (f[r] ? f[r].kind : 'pass'));
+  }
+
   function planTurn(game, sideKey, level, rng) {
     level = level || 'normal'; rng = rng || game.rng;
+    FOE = level === 'read' ? foeKinds(game, sideKey) : null;
     const eps = EPS[level] != null ? EPS[level] : EPS.normal;
     R5.clearPlan(game, sideKey);
     for (let r = 0; r < RULES.rounds; r++) {
@@ -123,6 +139,7 @@
       }
       R5.setPlan(game, sideKey, r, pick.key);
     }
+    FOE = null;
   }
 
   R5.AI = { planTurn, chooseSupport };

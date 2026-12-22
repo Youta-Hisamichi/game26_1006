@@ -512,6 +512,7 @@
           h('button', { class: 'btn', onclick: () => autoPlanMe('normal'), title: 'AIにこのターンの行動を考えてもらう' }, 'おまかせ'),
           h('button', { class: 'btn', onclick: () => autoPlanMe('best'), title: 'ミス・ゆらぎなしで、AIが最も良いと判断した行動を選びます' }, '賢いおまかせ'),
           h('button', { class: 'btn', onclick: () => { R5.clearPlan(g, 'me'); renderBattle(); }, disabled: me.plan.every((a) => !a) }, 'クリア'),
+          h('button', { class: 'btn read', onclick: () => autoPlanMe('read'), disabled: !settings.peek, title: settings.peek ? '相手の行動の種類（こうげき／いどう／ガード／しえん／なし）を見て、それに合わせて選びます' : 'せってい「計画中に相手の行動プランを見る」をONにすると使えます' }, 'よみおまかせ（相手に合わせる）'),
           h('button', { class: 'btn primary', onclick: onStartTurn }, 'ターン開始 ▶')));
       if (unset) kids.push(h('p', { class: 'hint' }, `未設定が${unset}つ（「なにもしない」になります）`));
     }
@@ -521,7 +522,7 @@
   function autoPlanMe(level) {
     const g = ui.game;
     R5.AI.planTurn(g, 'me', level, Math.random);
-    renderBattle(); toast(level === 'best' ? '賢いおまかせで行動を決めました' : 'おまかせで行動を決めました');
+    renderBattle(); toast(level === 'read' ? '相手の見える部分に合わせて行動を決めました' : level === 'best' ? '賢いおまかせで行動を決めました' : 'おまかせで行動を決めました');
   }
   function onNext() { if (ui.waiter) { const w = ui.waiter; ui.waiter = null; w(); } }
 
