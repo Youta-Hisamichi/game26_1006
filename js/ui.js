@@ -350,7 +350,7 @@
       h('div', { class: 'side-col', id: 'sideCol' },
         h('div', { class: 'card-box enemy-plan', id: 'planBoxEnemy' }),
         h('div', { class: 'card-box', id: 'planBox' }),
-        h('div', { class: 'card-box logbox' }, h('h3', null, 'ログ'), h('div', { id: 'stageCtl' }), ui.logEl)),
+        h('div', { class: 'card-box logbox' }, h('h3', null, 'ログ'), ui.logEl, h('div', { id: 'stageCtl' }))),
       h('div', { id: 'sideMe' }))));
   }
   function log(lines) {

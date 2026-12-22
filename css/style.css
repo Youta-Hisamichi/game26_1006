@@ -250,7 +250,7 @@ button.pcell.mine.unset .ic { opacity: .5; }
 .sp-note { font-size: 13px; margin-top: 8px; color: var(--muted); }
 .sp-note b { color: var(--warn); }
 
-.stage-ctl { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.stage-ctl { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .stage-ctl .btn { flex: 1; min-width: 80px; }
 .log { height: 260px; overflow-y: auto; background: #0a0c11; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; line-height: 1.6; }
 @media (min-width: 960px) { .log { height: min(360px, 38vh); } }
