@@ -489,7 +489,7 @@
       if (peeked && r < R5.AI.hideCount(g, 'enemy')) {
         const veil = h('span', { class: 'veil', 'aria-hidden': 'true' });
         veil.style.backgroundImage = `url(${backImg(g.sides.enemy.field[0].card)})`;
-        theirs.append(veil);
+        theirs.querySelector('.tx').append(veil);   // 文字の開始位置から測って、3文字目以降をおおう
       }
       const req = RULES.roundAgiReq[r];
       const cls = 'prow' + (ui.phase === 'battle' && r === ui.curRound ? ' now' : '') + (ui.phase === 'battle' && r < ui.curRound ? ' done' : '');

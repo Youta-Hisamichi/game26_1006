@@ -388,3 +388,7 @@ span.todo { display: inline; }
 
 /* ラベル削除に合わせて、カードの位置を左へ */
 .pcell.theirs .veil { left: 5.7em; }
+
+/* カードは行動名の先頭（.tx）から2文字ぶん右に置く：画面幅やフォントが変わっても3文字目が見えない */
+.pcell.theirs .tx { position: relative; flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.pcell.theirs .tx .veil { left: calc(2em - 1px); top: 50%; bottom: auto; height: 66px; transform: translateY(-50%); }
