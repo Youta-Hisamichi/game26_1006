@@ -71,16 +71,43 @@
   /* ---- BGM：2曲（タイトル／戦闘）。曲ごとに専用ゲインを持ち、切り替え時にフェードする ---- */
   const N = (n) => 440 * Math.pow(2, (n - 69) / 12);            // MIDIノート→Hz
   const TRACKS = {
-    // タイトル・準備画面：ゆっくり、荘厳で不穏（Dマイナー、鐘のような高音）。1拍0.6秒×16拍
+    // タイトル・デッキ構築：女神転生風。速い16分のシンセベース＋ドラム＋鋭いリード（Dマイナー）。1拍0.38秒×16拍
     title: {
-      beat: 0.6, beats: 16,
+      beat: 0.38, beats: 16,
       bar(t0, bar, dst, B) {
-        [[0, [50, 57, 62]], [4, [46, 53, 58]], [8, [43, 50, 55]], [12, [45, 52, 57]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 4 * B, v: 0.07, a: 1.0, type: 'sine' })));
-        [[0, 38], [4, 34], [8, 31], [12, 33]].forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n), d: 4 * B, v: 0.34, a: 0.15, type: 'sawtooth' }));
-        // 鐘のようなメロディ（8拍でひとまとまり）
-        const mel = bar % 2 ? [[0, 81], [2, 77], [4, 76], [6, 74], [8, 72], [10, 74], [12, 76]] : [[0, 74], [2, 77], [4, 81], [6, 79], [8, 77], [10, 76], [12, 74]];
-        mel.forEach(([b, n]) => { tone(dst, { t: t0 + b * B, f: N(n), d: 2.2, v: 0.1, a: 0.01, type: 'sine' }); tone(dst, { t: t0 + b * B, f: N(n) * 2.01, d: 1.2, v: 0.03, a: 0.01, type: 'sine' }); });
-        noise(dst, { t: t0, f: 160, d: 0.6, v: 0.06, ft: 'lowpass' });
+        const roots = [38, 34, 36, 33]; const S = B / 4;           // D Bb C A / 16分音符
+        const bassPat = [0, 0, 12, 0, 0, 7, 0, 10, 0, 0, 12, 0, 7, 0, 10, 12];
+        roots.forEach((r, c) => {
+          const c0 = t0 + c * 4 * B, minor = [0, 3, 7, 12];
+          bassPat.forEach((o, i) => { if (!(i % 4 === 1 && i !== 5 && o === 0)) tone(dst, { t: c0 + i * S, f: N(r + o), d: S * 1.6, v: 0.26, a: 0.003, type: 'sawtooth' }); });
+          // 分散和音のアルペジオ（細かい上昇下降）
+          for (let i = 0; i < 16; i++) tone(dst, { t: c0 + i * S, f: N(r + 24 + minor[[0, 1, 2, 3, 2, 1, 2, 3][i % 8]] + (bar % 2 ? 0 : 0)), d: S * 0.9, v: 0.045, a: 0.002, type: 'square' });
+          // ドラム：キック1,3拍＋裏、スネア2,4拍、ハイハット8分
+          [0, 2].forEach((b) => tone(dst, { t: c0 + b * B, f: 130, f2: 45, d: 0.18, v: 0.55, type: 'sine' }));
+          tone(dst, { t: c0 + 2.5 * B, f: 130, f2: 45, d: 0.14, v: 0.4, type: 'sine' });
+          [1, 3].forEach((b) => { noise(dst, { t: c0 + b * B, f: 2200, d: 0.14, v: 0.28, q: 0.7 }); tone(dst, { t: c0 + b * B, f: 220, f2: 140, d: 0.1, v: 0.15, type: 'triangle' }); });
+          for (let h = 0; h < 8; h++) noise(dst, { t: c0 + h * B / 2, f: 8000, d: 0.035, v: h % 2 ? 0.05 : 0.09, ft: 'highpass' });
+          tone(dst, { t: c0, f: N(r + 12), d: 4 * B, v: 0.05, a: 0.3, type: 'sawtooth' });
+        });
+        // リード：決めのリフ（2周に1回、上のオクターブ）
+        const riff = bar % 2 ? [[0, 74], [1, 77], [2, 81], [3, 79], [4, 77], [6, 74], [8, 76], [9, 79], [10, 82], [12, 81], [14, 77]] : [[0, 81], [1.5, 79], [3, 77], [4, 74], [6, 77], [8, 79], [10, 76], [11, 74], [12, 72], [14, 74]];
+        riff.forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n), d: B * 1.2, v: 0.1, a: 0.008, type: 'square' }));
+      },
+    },
+    // 行動プラン中：ウィザードリィ風。低い鼓動のようなパルス＋不気味な反復音形＋ときおり響く単音（Aマイナー、ゆっくり）。1拍0.5秒×16拍
+    plan: {
+      beat: 0.5, beats: 16,
+      bar(t0, bar, dst, B) {
+        const roots = [33, 34, 33, 32]; const mel = [[0, 69], [2, 72], [3, 71], [6, 68], [8, 69], [10, 76], [11, 75], [14, 71]];
+        roots.forEach((r, c) => {
+          const c0 = t0 + c * 4 * B;
+          for (let i = 0; i < 8; i++) tone(dst, { t: c0 + i * B / 2, f: N(r + 24 + [0, 3, 7, 3, 0, 3, 7, 10][i] + (c === 1 ? 0 : 0)), d: B * 0.4, v: 0.055, a: 0.004, type: 'square' });
+          tone(dst, { t: c0, f: N(r), d: 4 * B, v: 0.3, a: 0.1, type: 'sawtooth' });
+          tone(dst, { t: c0, f: 60, f2: 40, d: 0.25, v: 0.4, type: 'sine' }); tone(dst, { t: c0 + 2 * B, f: 60, f2: 40, d: 0.25, v: 0.3, type: 'sine' });
+          noise(dst, { t: c0 + 3 * B, f: 150, d: 0.5, v: 0.07, ft: 'lowpass' });
+        });
+        mel.forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n + (bar % 2 ? 0 : -12) + 12), d: 1.3, v: 0.08, a: 0.02, type: 'triangle' }));
+        [[0, [45, 48, 52]], [8, [44, 47, 52]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 8 * B, v: 0.04, a: 1.5, type: 'sine' })));
       },
     },
     // 戦闘画面：速めで緊張感のある刻み（Eマイナー、8分のベース＋ドラム風ノイズ）。1拍0.3秒×16拍

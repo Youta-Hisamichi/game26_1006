@@ -340,6 +340,7 @@
   }
 
   function beginPlanPhase() {
+    AU.track('plan');
     const g = ui.game;
     ui.phase = 'plan'; ui.curRound = -1; ui.mineVeil = []; ui.mineDesc = []; ui.enemyDesc = []; ui.enemySupShown = false; ui.snap = null;
     const lv = ui.setup.level;
@@ -352,7 +353,6 @@
 
   /* ================= 戦闘画面（骨組み） ================= */
   function buildBattle() {
-    AU.track('battle');
     ui.logEl = h('div', { class: 'log', id: 'log', 'aria-label': 'バトルログ' });
     mount(h('section', { class: 'screen' }, h('div', { class: 'battle' },
       h('div', { class: 'b-hdr', id: 'bHdr' }),
@@ -705,7 +705,7 @@
   async function runTurn() {
     if (ui.running) return;
     const g = ui.game, myRun = ++ui.runId;
-    ui.running = true; ui.skip = false; AU.sfx('start');
+    ui.running = true; ui.skip = false; AU.sfx('start'); AU.track('battle');
     const me = g.sides.me;
     me.plan = me.plan.map((a) => a || { kind: 'pass', key: 'pass' });
     ui.mineDesc = me.plan.map((a, r) => R5.describeAction(g, 'me', a, r));
