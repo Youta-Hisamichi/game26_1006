@@ -354,10 +354,10 @@
         h('div', { class: 'card-box', id: 'planBox' })))));
   }
   function log(lines) {
-    // 新しいまとまり（1手分）を一番上に積む。まとまりの中は上から下の順に読める
-    const grp = h('div', { class: 'log-grp' });
+    // 新しいラウンド（見出し行から始まるまとまり）を一番上に積む。1ラウンドの中は、上から下へ時間順に読める
+    let grp = ui.logEl.firstElementChild;
+    if (!grp || (lines.length && lines[0].cls === 'head')) { grp = h('div', { class: 'log-grp' }); ui.logEl.prepend(grp); }
     for (const l of lines) grp.append(h('p', { class: l.cls, html: l.text }));
-    ui.logEl.prepend(grp);
     ui.logEl.scrollTop = 0;
   }
   const snapNow = () => ui.snap || R5.snapshot(ui.game);
