@@ -429,3 +429,6 @@ span.todo { display: inline; }
 
 /* バトル中は、みはり台と捨て札の行をかくす（計画中には出る） */
 .battle.is-battle .watchrow { display: none; }
+
+/* 歯車（せってい）ボタンを大きく */
+.btn.gear { font-size: 26px; line-height: 1; min-width: 48px; min-height: 44px; padding: 4px 12px; }

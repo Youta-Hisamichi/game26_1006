@@ -400,7 +400,7 @@
       h('span', { class: 'muted' }, label),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn small ghost', onclick: openHelp }, '？'),
-      h('button', { class: 'btn small ghost', onclick: openSettings }, '⚙'),
+      h('button', { class: 'btn ghost gear', title: 'せってい', 'aria-label': 'せってい', onclick: openSettings }, '⚙'),
       h('button', { class: 'btn small ghost', onclick: () => confirmDialog('ゲームをやめてタイトルに戻りますか？', 'やめる', screenTitle) }, 'やめる'));
   }
 
