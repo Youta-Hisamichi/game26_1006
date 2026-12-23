@@ -38,9 +38,14 @@
 
   /* ================= 設定 ================= */
   const SKEY = 'r5.settings.v1';
-  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, peek: true, level: 'normal' }, (() => {
+  const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, peek: true, level: 'normal', bgm: true, sfx: true, vol: 0.6 }, (() => {
     try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; }
   })());
+  const AU = window.R5Audio || { sfx() {}, config() {}, unlock() {} };
+  const syncAudio = () => AU.config({ bgm: settings.bgm, sfx: settings.sfx, vol: settings.vol });
+  syncAudio();
+  // ブラウザの仕様で、最初の操作のあとに音が出せる。ボタン操作にはクリック音
+  document.addEventListener('pointerdown', (e) => { AU.unlock(); if (e.target.closest && e.target.closest('button, .pcell')) AU.sfx('click'); }, true);
   function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { /* 保存できなくても遊べる */ } }
 
   /* ================= 状態 ================= */
@@ -695,7 +700,7 @@
   async function runTurn() {
     if (ui.running) return;
     const g = ui.game, myRun = ++ui.runId;
-    ui.running = true; ui.skip = false;
+    ui.running = true; ui.skip = false; AU.sfx('start');
     const me = g.sides.me;
     me.plan = me.plan.map((a) => a || { kind: 'pass', key: 'pass' });
     ui.mineDesc = me.plan.map((a, r) => R5.describeAction(g, 'me', a, r));
@@ -753,16 +758,18 @@
   function applyFx(list) {
     for (const fx of list) {
       switch (fx.t) {
-        case 'atk': animate(cardNode(fx.from), fx.side === 'me' ? 'fx-lunge-up' : 'fx-lunge-down', 520); break;
+        case 'atk': AU.sfx('atk'); animate(cardNode(fx.from), fx.side === 'me' ? 'fx-lunge-up' : 'fx-lunge-down', 520); break;
         case 'dmg':
           setTimeout(() => {
+            AU.sfx(fx.amount > 0 ? (fx.crit ? 'crit' : 'hit') : 'zero');
             animate(cardNode(fx.uid), 'fx-shake', 420);
             popup(fx.uid, fx.amount > 0 ? `-${fx.amount}${fx.crit ? '!' : ''}` : '0', fx.amount > 0 ? (fx.crit ? 'crit' : 'dmg') : 'miss');
           }, 260);
           break;
-        case 'miss': setTimeout(() => popup(fx.uid, 'MISS', 'miss'), 260); break;
-        case 'heal': animate(cardNode(fx.uid), 'fx-heal', 600); popup(fx.uid, `+${fx.amount}`, 'heal'); break;
-        case 'sup': case 'guard': case 'move': animate(document.querySelector(`.sidebox[data-side="${fx.side}"]`), 'pulse', 700); break;
+        case 'die': AU.sfx('die'); break;
+        case 'miss': setTimeout(() => { AU.sfx('miss'); popup(fx.uid, 'MISS', 'miss'); }, 260); break;
+        case 'heal': AU.sfx('heal'); animate(cardNode(fx.uid), 'fx-heal', 600); popup(fx.uid, `+${fx.amount}`, 'heal'); break;
+        case 'sup': case 'guard': case 'move': AU.sfx(fx.t); animate(document.querySelector(`.sidebox[data-side="${fx.side}"]`), 'pulse', 700); break;
       }
     }
   }
@@ -770,6 +777,7 @@
   /* ================= 結果 ================= */
   function showResult() {
     const g = ui.game, r = g.result;
+    AU.sfx(r.winner === 'me' ? 'win' : r.winner === 'enemy' ? 'lose' : 'start');
     const cls = r.winner === 'me' ? 'win' : r.winner === 'enemy' ? 'lose' : 'draw';
     const text = r.winner === 'me' ? '勝利！' : r.winner === 'enemy' ? '敗北…' : '引き分け';
     const reason = r.reason === 'wipeout' ? (r.winner === 'draw' ? '両者全滅' : r.winner === 'me' ? '相手のユニットを全滅させた！' : 'ユニットが全滅してしまった…') : '5ターン終了：生き残ったユニットのコスト合計で勝負';
@@ -844,6 +852,9 @@
     const sw = (key, onchange) => h('input', { type: 'checkbox', class: 'switch', ...(settings[key] ? { checked: true } : {}),
       onchange: (e) => { settings[key] = e.target.checked; saveSettings(); if (onchange) onchange(); } });
     const m = openModal(h('div', null, h('h2', null, 'せってい'),
+      h('div', { class: 'setting-row' }, h('div', null, 'BGM', h('small', null, 'ダンジョン風のBGM（ブラウザで合成。最初のタップ後に鳴ります）')), sw('bgm', syncAudio)),
+      h('div', { class: 'setting-row' }, h('div', null, '効果音', h('small', null, '攻撃・ダメージ・回復など')), sw('sfx', () => { syncAudio(); AU.sfx('hit'); })),
+      h('div', { class: 'setting-row' }, h('div', null, '音量'), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: settings.vol, oninput: (e) => { settings.vol = +e.target.value; saveSettings(); syncAudio(); }, onchange: () => AU.sfx('hit') })),
       h('div', { class: 'setting-row' }, h('div', null, 'バトルの速さ', h('small', null, 'オート再生時の間隔')), seg('speed', [['slow', 'ゆっくり'], ['normal', 'ふつう'], ['fast', 'はやい']])),
       h('div', { class: 'setting-row' }, h('div', null, 'オート再生', h('small', null, 'OFFにすると「次へ」で1歩ずつ進みます')), sw('auto', renderPlanBoxOnly)),
       h('div', { class: 'setting-row' }, h('div', null, '計画中に相手の行動プランを見る（練習用）', h('small', null, 'ONだと、行動プランを決めるとき相手の5ラウンド分の行動としえんユニットが見えます。本来は秘密の情報なので、対戦の駆け引きを楽しみたいときはOFF')), sw('peek', () => { if (ui.game && ui.phase) renderBattle(); })),
