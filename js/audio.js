@@ -90,19 +90,17 @@
         noise(dst, { t: t0, f: 200, d: 1.2, v: 0.08, ft: 'lowpass' });
       },
     },
-    // デッキ構築：ダンジョン探索。拍の無い低いドローン＋不規則にしたたる単音＋遠い鐘（Cマイナー寄り）。1拍0.8秒×16拍
+    // デッキ構築（キャラ選択）：薄暗い地下の拠点。やわらかい和音パッドと、ゆっくり爪弾く小さな旋律（Aマイナー寄り）。低いうなり音は使わない。1拍0.7秒×16拍
     builder: {
-      beat: 0.8, beats: 16,
+      beat: 0.7, beats: 16, gain: 2.4,
       bar(t0, bar, dst, B) {
-        tone(dst, { t: t0, f: N(36), d: 16 * B, v: 0.3, a: 3, type: 'sawtooth' });
-        tone(dst, { t: t0, f: N(43) * 1.006, d: 16 * B, v: 0.06, a: 4, type: 'sawtooth' });
-        tone(dst, { t: t0 + 8 * B, f: N(39), d: 8 * B, v: 0.05, a: 2, type: 'sine' });
-        tone(dst, { t: t0 + 8 * B, f: N(46), d: 8 * B, v: 0.04, a: 2.5, type: 'sine' });
-        const drip = [[1.3, 72], [2.9, 75], [4.6, 70], [5.2, 63], [7.7, 74], [9.1, 68], [10.8, 75], [12.4, 70], [14.1, 62]];
-        drip.forEach(([b, n], i) => { const t = t0 + ((b + (bar % 2) * 0.7 + i * 0.13) % 16) * B; tone(dst, { t, f: N(n), d: 1.6, v: 0.06, a: 0.004, type: 'triangle' }); tone(dst, { t: t + 0.32, f: N(n), d: 1.0, v: 0.025, a: 0.004, type: 'triangle' }); });
-        tone(dst, { t: t0 + (bar % 2 ? 6 : 11) * B, f: N(84), d: 3.2, v: 0.04, a: 0.01, type: 'sine' });
-        noise(dst, { t: t0 + 3 * B, f: 120, d: 1.5, v: 0.07, ft: 'lowpass' });
-        noise(dst, { t: t0 + 10 * B, f: 90, d: 1.8, v: 0.08, ft: 'lowpass' });
+        const ch = [[0, [57, 60, 64]], [4, [53, 57, 60]], [8, [55, 59, 62]], [12, [52, 56, 59]]];   // Am F G E
+        ch.forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 4.4 * B, v: 0.05, a: 1.2, type: 'triangle' })));
+        ch.forEach(([b, ns]) => tone(dst, { t: t0 + b * B, f: N(ns[0] - 24), d: 3.6 * B, v: 0.11, a: 0.4, type: 'sine' }));
+        // 爪弾く旋律（ハープのような減衰音、少し遅れて反響）
+        const mel = bar % 2 ? [[0, 76], [1, 72], [2, 69], [4, 77], [5, 72], [6, 69], [8, 74], [9, 71], [10, 67], [12, 68], [13, 71], [14, 76]] : [[0, 69], [1, 72], [2, 76], [4, 72], [5, 77], [6, 81], [8, 79], [9, 74], [10, 71], [12, 76], [13, 71], [14, 68]];
+        mel.forEach(([b, n]) => { const t = t0 + b * B; tone(dst, { t, f: N(n), d: 1.3, v: 0.08, a: 0.005, type: 'triangle' }); tone(dst, { t: t + 0.35, f: N(n), d: 0.9, v: 0.03, a: 0.005, type: 'triangle' }); });
+        noise(dst, { t: t0 + 7 * B, f: 140, d: 1.2, v: 0.03, ft: 'lowpass' });
       },
     },
     // 行動プラン中：ウィザードリィ風。低い鼓動のようなパルス＋不気味な反復音形＋ときおり響く単音（Aマイナー、ゆっくり）。1拍0.5秒×16拍
@@ -121,17 +119,23 @@
         [[0, [45, 48, 52]], [8, [44, 47, 52]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 8 * B, v: 0.04, a: 1.5, type: 'sine' })));
       },
     },
-    // 戦闘画面：速めで緊張感のある刻み（Eマイナー、8分のベース＋ドラム風ノイズ）。1拍0.3秒×16拍
+    // 戦闘画面：ダンジョンの戦闘。重く、不穏（Eフリジアン）。低い心臓のようなキック、半音でぶつかる持続和音、短く刺す低音のスタブ。1拍0.4秒×16拍
     battle: {
-      beat: 0.3, beats: 16,
+      beat: 0.4, beats: 16,
       bar(t0, bar, dst, B) {
-        const root = [40, 40, 36, 38][bar % 4];                  // E E C D
-        for (let i = 0; i < 32; i++) tone(dst, { t: t0 + i * B / 2, f: N(root + (i % 8 === 6 ? 7 : i % 4 === 3 ? 12 : 0)), d: B * 0.45, v: 0.2, a: 0.004, type: 'sawtooth' });
-        for (let b = 0; b < 16; b += 4) { tone(dst, { t: t0 + b * B, f: 110, f2: 45, d: 0.2, v: 0.5, type: 'sine' }); noise(dst, { t: t0 + (b + 2) * B, f: 1800, d: 0.12, v: 0.22, q: 0.8 }); }
-        for (let b = 1; b < 16; b += 2) noise(dst, { t: t0 + b * B, f: 7000, d: 0.04, v: 0.07, ft: 'highpass' });
-        const lead = [[0, 76], [1.5, 79], [3, 83], [4, 81], [6, 79], [8, 76], [9.5, 74], [11, 72], [12, 74], [14, 71]];
-        lead.forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n + (bar % 2 ? 0 : 0)), d: B * 1.4, v: 0.09, a: 0.01, type: 'square' }));
-        [[0, [52, 55, 59]], [8, [48, 52, 55]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 8 * B, v: 0.035, a: 0.4, type: 'triangle' })));
+        const roots = [40, 41, 40, 39];                                   // E F E D#（半音の不安定な進行）
+        roots.forEach((r, c) => {
+          const c0 = t0 + c * 4 * B;
+          for (let b = 0; b < 4; b++) tone(dst, { t: c0 + b * B, f: 90, f2: 40, d: 0.28, v: b % 2 ? 0.32 : 0.55, type: 'sine' });   // 重いキック
+          [1, 3].forEach((b) => { tone(dst, { t: c0 + b * B, f: 150, f2: 70, d: 0.3, v: 0.32, type: 'triangle' }); noise(dst, { t: c0 + b * B, f: 500, d: 0.25, v: 0.2, q: 0.6, ft: 'lowpass' }); });   // 低いタム
+          tone(dst, { t: c0, f: N(r - 12), d: 4 * B, v: 0.36, a: 0.05, type: 'sawtooth' });                                    // 低い持続ベース
+          tone(dst, { t: c0, f: N(r + 12), d: 4 * B, v: 0.05, a: 1.0, type: 'sawtooth' });                                    // 弦のような不協和（半音ぶつけ）
+          tone(dst, { t: c0, f: N(r + 13), d: 4 * B, v: 0.045, a: 1.2, type: 'sawtooth' });
+          tone(dst, { t: c0, f: N(r + 18), d: 4 * B, v: 0.03, a: 1.4, type: 'sine' });                                        // 増4度の不安
+          [[1.5, 0], [2.5, 1], [3.5, 0]].forEach(([b, o]) => tone(dst, { t: c0 + b * B, f: N(r + (o ? 6 : 0)), d: B * 0.35, v: 0.2, a: 0.004, type: 'sawtooth' }));   // 短い刺すスタブ
+        });
+        if (bar % 2) [76, 77, 76, 71].forEach((n, i) => tone(dst, { t: t0 + (12 + i) * B, f: N(n), d: B * 1.1, v: 0.07, a: 0.04, type: 'sawtooth' }));              // 不穏な短い旋律
+        noise(dst, { t: t0 + 15 * B, f: 400, f2: 3000, d: B, v: 0.08, q: 0.7 });
       },
     },
   };
@@ -146,7 +150,7 @@
     if (A.playing && A.cur && A.cur.name === name) return;
     const c = A.ctx, now = c.currentTime;
     if (A.cur) { const old = A.cur.node; old.gain.cancelScheduledValues(now); old.gain.setValueAtTime(old.gain.value, now); old.gain.linearRampToValueAtTime(0, now + 0.5); setTimeout(() => old.disconnect(), 800); }
-    const node = c.createGain(); node.gain.setValueAtTime(0, now); node.gain.linearRampToValueAtTime(1, now + 0.6); node.connect(A.bgmGain);
+    const node = c.createGain(); node.gain.setValueAtTime(0, now); node.gain.linearRampToValueAtTime(TRACKS[name].gain || 1, now + 0.6); node.connect(A.bgmGain);
     A.cur = { name, node }; A.playing = true; A.next = now + 0.15; A.step = 0;
     pump(); if (!A.timer) A.timer = setInterval(pump, 400);
   }
