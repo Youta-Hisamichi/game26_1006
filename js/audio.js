@@ -68,38 +68,62 @@
     lose() { [329.63, 311.13, 293.66, 220].forEach((f, i) => tone(A.sfxGain, { f, d: 0.6, v: 0.18, type: 'triangle', t: A.ctx.currentTime + i * 0.35 })); },
   };
 
-  /* ---- BGM：Dm のフリジアン寄り。1拍=0.5秒、16拍で1周（32秒）---- */
-  const BEAT = 0.5;
+  /* ---- BGM：2曲（タイトル／戦闘）。曲ごとに専用ゲインを持ち、切り替え時にフェードする ---- */
   const N = (n) => 440 * Math.pow(2, (n - 69) / 12);            // MIDIノート→Hz
-  const ARP = [                                                   // [拍, ノート]  ゆっくりしたアルペジオ
-    [0, 62], [1, 65], [2, 69], [3, 72], [4, 70], [5, 65], [6, 62], [7, 65],
-    [8, 62], [9, 65], [10, 68], [11, 71], [12, 69], [13, 65], [14, 62], [15, 64],
-  ];
-  const BASS = [[0, 38], [4, 34], [8, 38], [12, 37]];             // D / Bb / D / C# の低音（重い響き）
-  const PAD = [[0, [50, 53, 57]], [4, [46, 50, 53]], [8, [50, 53, 56]], [12, [49, 52, 57]]];
-  function schedBar(t0, bar) {
-    ARP.forEach(([b, n]) => tone(A.bgmGain, { t: t0 + b * BEAT, f: N(n + 12), d: 0.9, v: 0.13, a: 0.01, type: 'triangle' }));
-    BASS.forEach(([b, n]) => tone(A.bgmGain, { t: t0 + b * BEAT, f: N(n), d: 3.6 * BEAT * 2, v: 0.32, a: 0.08, type: 'sawtooth' }));
-    PAD.forEach(([b, ns]) => ns.forEach((n) => tone(A.bgmGain, { t: t0 + b * BEAT, f: N(n), d: 3.8 * BEAT, v: 0.05, a: 0.9, type: 'sine' })));
-    if (bar % 2 === 1) [74, 72, 69].forEach((n, i) => tone(A.bgmGain, { t: t0 + (12 + i) * BEAT, f: N(n + 12), d: 1.4, v: 0.05, a: 0.05, type: 'square' })); // 遠くの旋律
-    noise(A.bgmGain, { t: t0, f: 180, d: 0.4, v: 0.05, ft: 'lowpass' });
-  }
+  const TRACKS = {
+    // タイトル・準備画面：ゆっくり、荘厳で不穏（Dマイナー、鐘のような高音）。1拍0.6秒×16拍
+    title: {
+      beat: 0.6, beats: 16,
+      bar(t0, bar, dst, B) {
+        [[0, [50, 57, 62]], [4, [46, 53, 58]], [8, [43, 50, 55]], [12, [45, 52, 57]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 4 * B, v: 0.07, a: 1.0, type: 'sine' })));
+        [[0, 38], [4, 34], [8, 31], [12, 33]].forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n), d: 4 * B, v: 0.34, a: 0.15, type: 'sawtooth' }));
+        // 鐘のようなメロディ（8拍でひとまとまり）
+        const mel = bar % 2 ? [[0, 81], [2, 77], [4, 76], [6, 74], [8, 72], [10, 74], [12, 76]] : [[0, 74], [2, 77], [4, 81], [6, 79], [8, 77], [10, 76], [12, 74]];
+        mel.forEach(([b, n]) => { tone(dst, { t: t0 + b * B, f: N(n), d: 2.2, v: 0.1, a: 0.01, type: 'sine' }); tone(dst, { t: t0 + b * B, f: N(n) * 2.01, d: 1.2, v: 0.03, a: 0.01, type: 'sine' }); });
+        noise(dst, { t: t0, f: 160, d: 0.6, v: 0.06, ft: 'lowpass' });
+      },
+    },
+    // 戦闘画面：速めで緊張感のある刻み（Eマイナー、8分のベース＋ドラム風ノイズ）。1拍0.3秒×16拍
+    battle: {
+      beat: 0.3, beats: 16,
+      bar(t0, bar, dst, B) {
+        const root = [40, 40, 36, 38][bar % 4];                  // E E C D
+        for (let i = 0; i < 32; i++) tone(dst, { t: t0 + i * B / 2, f: N(root + (i % 8 === 6 ? 7 : i % 4 === 3 ? 12 : 0)), d: B * 0.45, v: 0.2, a: 0.004, type: 'sawtooth' });
+        for (let b = 0; b < 16; b += 4) { tone(dst, { t: t0 + b * B, f: 110, f2: 45, d: 0.2, v: 0.5, type: 'sine' }); noise(dst, { t: t0 + (b + 2) * B, f: 1800, d: 0.12, v: 0.22, q: 0.8 }); }
+        for (let b = 1; b < 16; b += 2) noise(dst, { t: t0 + b * B, f: 7000, d: 0.04, v: 0.07, ft: 'highpass' });
+        const lead = [[0, 76], [1.5, 79], [3, 83], [4, 81], [6, 79], [8, 76], [9.5, 74], [11, 72], [12, 74], [14, 71]];
+        lead.forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n + (bar % 2 ? 0 : 0)), d: B * 1.4, v: 0.09, a: 0.01, type: 'square' }));
+        [[0, [52, 55, 59]], [8, [48, 52, 55]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 8 * B, v: 0.035, a: 0.4, type: 'triangle' })));
+      },
+    },
+  };
   function pump() {
-    if (!A.playing) return;
-    while (A.next < A.ctx.currentTime + 1.5) { schedBar(A.next, A.step++); A.next += 16 * BEAT; }
+    const T = A.cur; if (!A.playing || !T) return;
+    const tr = TRACKS[T.name];
+    while (A.next < A.ctx.currentTime + 1.5) { tr.bar(A.next, A.step++, T.node, tr.beat); A.next += tr.beats * tr.beat; }
   }
-  function startBGM() {
-    if (A.playing || !ensure()) return;
-    A.playing = true; A.next = A.ctx.currentTime + 0.1; A.step = 0;
-    pump(); A.timer = setInterval(pump, 500);
+  function setTrack(name) {
+    A.want = name;
+    if (!A.bgm || !ensure() || !TRACKS[name]) return;
+    if (A.playing && A.cur && A.cur.name === name) return;
+    const c = A.ctx, now = c.currentTime;
+    if (A.cur) { const old = A.cur.node; old.gain.cancelScheduledValues(now); old.gain.setValueAtTime(old.gain.value, now); old.gain.linearRampToValueAtTime(0, now + 0.5); setTimeout(() => old.disconnect(), 800); }
+    const node = c.createGain(); node.gain.setValueAtTime(0, now); node.gain.linearRampToValueAtTime(1, now + 0.6); node.connect(A.bgmGain);
+    A.cur = { name, node }; A.playing = true; A.next = now + 0.15; A.step = 0;
+    pump(); if (!A.timer) A.timer = setInterval(pump, 400);
   }
-  function stopBGM() { A.playing = false; clearInterval(A.timer); A.timer = null; }
+  function startBGM() { setTrack(A.want || 'title'); }
+  function stopBGM() {
+    A.playing = false; clearInterval(A.timer); A.timer = null;
+    if (A.cur && A.ctx) { const n = A.cur.node, now = A.ctx.currentTime; n.gain.cancelScheduledValues(now); n.gain.setValueAtTime(n.gain.value, now); n.gain.linearRampToValueAtTime(0, now + 0.3); setTimeout(() => n.disconnect(), 500); }
+    A.cur = null;
+  }
 
   window.R5Audio = {
     state: A,
     sfx(name) { if (!A.sfx || !ensure()) return; try { (SFX[name] || SFX.click)(); } catch (e) { /* 音が鳴らなくても進行に影響させない */ } },
     config(c) { Object.assign(A, c); applyVol(); if (A.ctx) { if (A.bgm) startBGM(); else stopBGM(); } },
     unlock() { if (!ensure()) return; if (A.bgm) startBGM(); },
-    startBGM, stopBGM,
+    track: setTrack, startBGM, stopBGM,
   };
 })();

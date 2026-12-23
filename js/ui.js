@@ -41,7 +41,7 @@
   const settings = Object.assign({ speed: 'normal', auto: true, strictAP: true, peek: true, level: 'normal', bgm: true, sfx: true, vol: 0.6 }, (() => {
     try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; }
   })());
-  const AU = window.R5Audio || { sfx() {}, config() {}, unlock() {} };
+  const AU = window.R5Audio || { sfx() {}, config() {}, unlock() {}, track() {} };
   const syncAudio = () => AU.config({ bgm: settings.bgm, sfx: settings.sfx, vol: settings.vol });
   syncAudio();
   // ブラウザの仕様で、最初の操作のあとに音が出せる。ボタン操作にはクリック音
@@ -115,6 +115,7 @@
 
   /* ================= タイトル ================= */
   function screenTitle() {
+    AU.track('title');
     ui.runId++; // 進行中の再生を打ち切る
     if (ui.waiter) { const w = ui.waiter; ui.waiter = null; w(); }
     mount(h('section', { class: 'screen title-screen' },
@@ -147,6 +148,7 @@
   }
 
   function screenSetup() {
+    AU.track('title');
     const lv = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']];
     mount(h('section', { class: 'screen' }, h('div', { class: 'wrap' },
       h('div', { class: 'screen-head' }, h('h2', null, 'デッキを選ぼう'), h('button', { class: 'btn small ghost', onclick: openHelp }, '？ あそびかた')),
@@ -178,6 +180,7 @@
   const formCost = () => ui.form.field.reduce((t, id) => t + (id == null ? 0 : CARDS[id].cost), 0);
 
   function screenFormation() {
+    AU.track('title');
     const f = ui.form;
     const cost = formCost(), filled = f.field.filter((x) => x != null).length;
     const slotEl = (id, i) => {
@@ -239,6 +242,7 @@
   function storeDecks(a) { try { localStorage.setItem(DKEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
 
   function screenBuilder() {
+    AU.track('title');
     const b = ui.builder = ui.builder || { sel: (ui.customDeck || []).slice(), cost: 0, sup: '' };
     const need = RULES.deckSize;
     const cheap5 = b.sel.map((id) => CARDS[id].cost).sort((x, y) => x - y).slice(0, RULES.fieldSize).reduce((t, c) => t + c, 0);
@@ -348,6 +352,7 @@
 
   /* ================= 戦闘画面（骨組み） ================= */
   function buildBattle() {
+    AU.track('battle');
     ui.logEl = h('div', { class: 'log', id: 'log', 'aria-label': 'バトルログ' });
     mount(h('section', { class: 'screen' }, h('div', { class: 'battle' },
       h('div', { class: 'b-hdr', id: 'bHdr' }),
