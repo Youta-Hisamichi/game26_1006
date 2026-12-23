@@ -148,7 +148,7 @@
   }
 
   function screenSetup() {
-    AU.track('title');
+    AU.track('builder');
     const lv = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']];
     mount(h('section', { class: 'screen' }, h('div', { class: 'wrap' },
       h('div', { class: 'screen-head' }, h('h2', null, 'デッキを選ぼう'), h('button', { class: 'btn small ghost', onclick: openHelp }, '？ あそびかた')),
@@ -180,7 +180,7 @@
   const formCost = () => ui.form.field.reduce((t, id) => t + (id == null ? 0 : CARDS[id].cost), 0);
 
   function screenFormation() {
-    AU.track('title');
+    AU.track('builder');
     const f = ui.form;
     const cost = formCost(), filled = f.field.filter((x) => x != null).length;
     const slotEl = (id, i) => {
@@ -242,7 +242,7 @@
   function storeDecks(a) { try { localStorage.setItem(DKEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
 
   function screenBuilder() {
-    AU.track('title');
+    AU.track('builder');
     const b = ui.builder = ui.builder || { sel: (ui.customDeck || []).slice(), cost: 0, sup: '' };
     const need = RULES.deckSize;
     const cheap5 = b.sel.map((id) => CARDS[id].cost).sort((x, y) => x - y).slice(0, RULES.fieldSize).reduce((t, c) => t + c, 0);

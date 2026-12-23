@@ -19,7 +19,7 @@
   function applyVol() {
     if (!A.ctx) return;
     A.master.gain.value = A.vol;
-    A.bgmGain.gain.value = A.bgm ? 0.5 : 0;
+    A.bgmGain.gain.value = A.bgm ? 0.65 : 0;
     A.sfxGain.gain.value = A.sfx ? 1.8 : 0;
   }
 
@@ -71,27 +71,38 @@
   /* ---- BGM：2曲（タイトル／戦闘）。曲ごとに専用ゲインを持ち、切り替え時にフェードする ---- */
   const N = (n) => 440 * Math.pow(2, (n - 69) / 12);            // MIDIノート→Hz
   const TRACKS = {
-    // タイトル・デッキ構築：女神転生風。速い16分のシンセベース＋ドラム＋鋭いリード（Dマイナー）。1拍0.38秒×16拍
+    // タイトル：壮大。ゆっくり広がる金管風の和音、ティンパニ、低い合唱風パッド、雄大な旋律（Dマイナー）。1拍0.75秒×16拍
     title: {
-      beat: 0.38, beats: 16,
+      beat: 0.75, beats: 16,
       bar(t0, bar, dst, B) {
-        const roots = [38, 34, 36, 33]; const S = B / 4;           // D Bb C A / 16分音符
-        const bassPat = [0, 0, 12, 0, 0, 7, 0, 10, 0, 0, 12, 0, 7, 0, 10, 12];
-        roots.forEach((r, c) => {
-          const c0 = t0 + c * 4 * B, minor = [0, 3, 7, 12];
-          bassPat.forEach((o, i) => { if (!(i % 4 === 1 && i !== 5 && o === 0)) tone(dst, { t: c0 + i * S, f: N(r + o), d: S * 1.6, v: 0.26, a: 0.003, type: 'sawtooth' }); });
-          // 分散和音のアルペジオ（細かい上昇下降）
-          for (let i = 0; i < 16; i++) tone(dst, { t: c0 + i * S, f: N(r + 24 + minor[[0, 1, 2, 3, 2, 1, 2, 3][i % 8]] + (bar % 2 ? 0 : 0)), d: S * 0.9, v: 0.045, a: 0.002, type: 'square' });
-          // ドラム：キック1,3拍＋裏、スネア2,4拍、ハイハット8分
-          [0, 2].forEach((b) => tone(dst, { t: c0 + b * B, f: 130, f2: 45, d: 0.18, v: 0.55, type: 'sine' }));
-          tone(dst, { t: c0 + 2.5 * B, f: 130, f2: 45, d: 0.14, v: 0.4, type: 'sine' });
-          [1, 3].forEach((b) => { noise(dst, { t: c0 + b * B, f: 2200, d: 0.14, v: 0.28, q: 0.7 }); tone(dst, { t: c0 + b * B, f: 220, f2: 140, d: 0.1, v: 0.15, type: 'triangle' }); });
-          for (let h = 0; h < 8; h++) noise(dst, { t: c0 + h * B / 2, f: 8000, d: 0.035, v: h % 2 ? 0.05 : 0.09, ft: 'highpass' });
-          tone(dst, { t: c0, f: N(r + 12), d: 4 * B, v: 0.05, a: 0.3, type: 'sawtooth' });
-        });
-        // リード：決めのリフ（2周に1回、上のオクターブ）
-        const riff = bar % 2 ? [[0, 74], [1, 77], [2, 81], [3, 79], [4, 77], [6, 74], [8, 76], [9, 79], [10, 82], [12, 81], [14, 77]] : [[0, 81], [1.5, 79], [3, 77], [4, 74], [6, 77], [8, 79], [10, 76], [11, 74], [12, 72], [14, 74]];
-        riff.forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n), d: B * 1.2, v: 0.1, a: 0.008, type: 'square' }));
+        const ch = [[0, [50, 57, 62, 65]], [4, [46, 53, 58, 62]], [8, [43, 50, 55, 58]], [12, [45, 52, 57, 61]]];
+        ch.forEach(([b, ns]) => ns.forEach((n, i) => {
+          tone(dst, { t: t0 + b * B, f: N(n), d: 4.2 * B, v: 0.07, a: 0.9, type: 'sawtooth' });                 // 金管風
+          tone(dst, { t: t0 + b * B, f: N(n + 12), d: 4.2 * B, v: 0.045 - i * 0.004, a: 1.4, type: 'sine' });    // 合唱風
+        }));
+        [[0, 26], [4, 22], [8, 19], [12, 21]].forEach(([b, n]) => tone(dst, { t: t0 + b * B, f: N(n + 12), d: 4 * B, v: 0.3, a: 0.2, type: 'sawtooth' }));
+        // ティンパニ（各和音の頭と、小節終わりのロール）
+        [0, 4, 8, 12].forEach((b) => tone(dst, { t: t0 + b * B, f: 95, f2: 55, d: 0.7, v: 0.5, type: 'sine' }));
+        for (let i = 0; i < 6; i++) tone(dst, { t: t0 + 14 * B + i * 0.12, f: 85, f2: 60, d: 0.3, v: 0.12 + i * 0.05, type: 'sine' });
+        // 雄大な旋律
+        const mel = bar % 2 ? [[0, 74], [2, 77], [3, 81], [4, 79], [6, 77], [8, 74], [10, 72], [12, 73], [14, 74]] : [[0, 69], [2, 74], [3, 77], [4, 77], [6, 74], [8, 70], [10, 74], [12, 76], [14, 73]];
+        mel.forEach(([b, n]) => { tone(dst, { t: t0 + b * B, f: N(n), d: 2.4, v: 0.085, a: 0.15, type: 'sawtooth' }); tone(dst, { t: t0 + b * B, f: N(n + 12), d: 1.8, v: 0.035, a: 0.1, type: 'sine' }); });
+        noise(dst, { t: t0, f: 200, d: 1.2, v: 0.08, ft: 'lowpass' });
+      },
+    },
+    // デッキ構築：ダンジョン探索。拍の無い低いドローン＋不規則にしたたる単音＋遠い鐘（Cマイナー寄り）。1拍0.8秒×16拍
+    builder: {
+      beat: 0.8, beats: 16,
+      bar(t0, bar, dst, B) {
+        tone(dst, { t: t0, f: N(36), d: 16 * B, v: 0.3, a: 3, type: 'sawtooth' });
+        tone(dst, { t: t0, f: N(43) * 1.006, d: 16 * B, v: 0.06, a: 4, type: 'sawtooth' });
+        tone(dst, { t: t0 + 8 * B, f: N(39), d: 8 * B, v: 0.05, a: 2, type: 'sine' });
+        tone(dst, { t: t0 + 8 * B, f: N(46), d: 8 * B, v: 0.04, a: 2.5, type: 'sine' });
+        const drip = [[1.3, 72], [2.9, 75], [4.6, 70], [5.2, 63], [7.7, 74], [9.1, 68], [10.8, 75], [12.4, 70], [14.1, 62]];
+        drip.forEach(([b, n], i) => { const t = t0 + ((b + (bar % 2) * 0.7 + i * 0.13) % 16) * B; tone(dst, { t, f: N(n), d: 1.6, v: 0.06, a: 0.004, type: 'triangle' }); tone(dst, { t: t + 0.32, f: N(n), d: 1.0, v: 0.025, a: 0.004, type: 'triangle' }); });
+        tone(dst, { t: t0 + (bar % 2 ? 6 : 11) * B, f: N(84), d: 3.2, v: 0.04, a: 0.01, type: 'sine' });
+        noise(dst, { t: t0 + 3 * B, f: 120, d: 1.5, v: 0.07, ft: 'lowpass' });
+        noise(dst, { t: t0 + 10 * B, f: 90, d: 1.8, v: 0.08, ft: 'lowpass' });
       },
     },
     // 行動プラン中：ウィザードリィ風。低い鼓動のようなパルス＋不気味な反復音形＋ときおり響く単音（Aマイナー、ゆっくり）。1拍0.5秒×16拍
