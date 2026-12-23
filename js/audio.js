@@ -119,23 +119,25 @@
         [[0, [45, 48, 52]], [8, [44, 47, 52]]].forEach(([b, ns]) => ns.forEach((n) => tone(dst, { t: t0 + b * B, f: N(n), d: 8 * B, v: 0.04, a: 1.5, type: 'sine' })));
       },
     },
-    // 戦闘画面：ダンジョンの戦闘。重く、不穏（Eフリジアン）。低い心臓のようなキック、半音でぶつかる持続和音、短く刺す低音のスタブ。1拍0.4秒×16拍
+    // 戦闘画面：ドラクエ＋ウィザードリィ風。疾走する弦の16分刻み、オクターブで駆けるベース、重めのドラム、勇壮だが暗い旋律（Eマイナー：Em C Am B）。1拍0.3秒×16拍
     battle: {
-      beat: 0.4, beats: 16,
+      beat: 0.3, beats: 16,
       bar(t0, bar, dst, B) {
-        const roots = [40, 41, 40, 39];                                   // E F E D#（半音の不安定な進行）
-        roots.forEach((r, c) => {
+        const S = B / 4;
+        const prog = [[40, [64, 67, 71]], [36, [64, 67, 72]], [33, [64, 69, 72]], [35, [63, 66, 71]]];
+        prog.forEach(([r, tri], c) => {
           const c0 = t0 + c * 4 * B;
-          for (let b = 0; b < 4; b++) tone(dst, { t: c0 + b * B, f: 90, f2: 40, d: 0.28, v: b % 2 ? 0.32 : 0.55, type: 'sine' });   // 重いキック
-          [1, 3].forEach((b) => { tone(dst, { t: c0 + b * B, f: 150, f2: 70, d: 0.3, v: 0.32, type: 'triangle' }); noise(dst, { t: c0 + b * B, f: 500, d: 0.25, v: 0.2, q: 0.6, ft: 'lowpass' }); });   // 低いタム
-          tone(dst, { t: c0, f: N(r - 12), d: 4 * B, v: 0.36, a: 0.05, type: 'sawtooth' });                                    // 低い持続ベース
-          tone(dst, { t: c0, f: N(r + 12), d: 4 * B, v: 0.05, a: 1.0, type: 'sawtooth' });                                    // 弦のような不協和（半音ぶつけ）
-          tone(dst, { t: c0, f: N(r + 13), d: 4 * B, v: 0.045, a: 1.2, type: 'sawtooth' });
-          tone(dst, { t: c0, f: N(r + 18), d: 4 * B, v: 0.03, a: 1.4, type: 'sine' });                                        // 増4度の不安
-          [[1.5, 0], [2.5, 1], [3.5, 0]].forEach(([b, o]) => tone(dst, { t: c0 + b * B, f: N(r + (o ? 6 : 0)), d: B * 0.35, v: 0.2, a: 0.004, type: 'sawtooth' }));   // 短い刺すスタブ
+          for (let i = 0; i < 16; i++) tone(dst, { t: c0 + i * S, f: N(tri[[0, 1, 2, 1][i % 4]] + (i % 8 > 3 ? 12 : 0)), d: S * 0.85, v: 0.04, a: 0.003, type: 'sawtooth' });   // 弦の16分刻み
+          for (let i = 0; i < 8; i++) tone(dst, { t: c0 + i * B / 2, f: N(r + (i % 2 ? 12 : 0)), d: B * 0.42, v: 0.24, a: 0.004, type: 'sawtooth' });                       // 駆けるオクターブベース
+          [0, 2].forEach((b) => tone(dst, { t: c0 + b * B, f: 120, f2: 45, d: 0.2, v: 0.55, type: 'sine' }));
+          tone(dst, { t: c0 + 2.5 * B, f: 120, f2: 45, d: 0.16, v: 0.35, type: 'sine' });
+          [1, 3].forEach((b) => { noise(dst, { t: c0 + b * B, f: 2400, d: 0.16, v: 0.3, q: 0.7 }); tone(dst, { t: c0 + b * B, f: 200, f2: 120, d: 0.1, v: 0.14, type: 'triangle' }); });
+          for (let h = 0; h < 8; h++) noise(dst, { t: c0 + h * B / 2, f: 8000, d: 0.03, v: h % 2 ? 0.04 : 0.07, ft: 'highpass' });
         });
-        if (bar % 2) [76, 77, 76, 71].forEach((n, i) => tone(dst, { t: t0 + (12 + i) * B, f: N(n), d: B * 1.1, v: 0.07, a: 0.04, type: 'sawtooth' }));              // 不穏な短い旋律
-        noise(dst, { t: t0 + 15 * B, f: 400, f2: 3000, d: B, v: 0.08, q: 0.7 });
+        const A_ = [[0, 76, 1], [1, 79, 1], [2, 83, 2], [4, 84, 1.5], [5.5, 83, 0.5], [6, 79, 2], [8, 81, 1.5], [9.5, 84, 0.5], [10, 88, 2], [12, 87, 1.5], [13.5, 83, 0.5], [14, 78, 2]];
+        const B_ = [[0, 83, 1], [1, 79, 1], [2, 76, 2], [4, 84, 1], [5, 79, 1], [6, 76, 2], [8, 81, 1], [9, 84, 1], [10, 88, 1], [11, 86, 1], [12, 83, 1.5], [13.5, 87, 0.5], [14, 90, 2]];
+        (bar % 2 ? B_ : A_).forEach(([b, n, d]) => { tone(dst, { t: t0 + b * B, f: N(n), d: d * B * 0.95, v: 0.1, a: 0.01, type: 'square' }); tone(dst, { t: t0 + b * B, f: N(n - 12), d: d * B * 0.95, v: 0.035, a: 0.02, type: 'sawtooth' }); });
+        for (let i = 0; i < 4; i++) noise(dst, { t: t0 + 15 * B + i * S, f: 3000, d: 0.08, v: 0.12 + i * 0.03, q: 0.8 });   // 小節終わりのスネアロール
       },
     },
   };
